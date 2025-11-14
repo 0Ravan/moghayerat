@@ -1,0 +1,290 @@
+import React, { useMemo } from 'react';
+import type { ReconciliationResult, Transaction, BalanceInfo, Balance } from '../types';
+
+interface PrintLayoutProps {
+  results: ReconciliationResult;
+  partyAName: string;
+  partyBName:string;
+  balances?: BalanceInfo;
+  printType: 'full' | 'standard';
+}
+
+const currencyFormatter = new Intl.NumberFormat('fa-IR');
+const TOLERANCE = 0.01;
+
+const formatDateForPrint = (date: Date): string => {
+  return new Date(date).toLocaleDateString('fa-IR-u-nu-latn', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+};
+
+interface Totals {
+  debit: number;
+  credit: number;
+}
+
+const calculateTotals = (transactions: Transaction[]): Totals => {
+    return transactions.reduce(
+    (acc, t) => {
+      acc.debit += Number(t.debit) || 0;
+      acc.credit += Number(t.credit) || 0;
+      return acc;
+    },
+    { debit: 0, credit: 0 }
+  );
+}
+
+const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string, totals: Totals, showTracking: boolean }> = ({ transactions, partyName, totals, showTracking }) => {
+  return (
+    <div className="flex-1 min-w-0">
+      <h3 className="text-center font-bold text-lg mb-2 py-2 bg-gray-200 border-x border-t border-gray-400">{partyName}</h3>
+      <table className="w-full text-sm border-collapse border border-gray-400">
+        <thead>
+          <tr className="bg-gray-100">
+            {showTracking && <th className="border border-gray-300 p-2 font-semibold">ردگیری</th>}
+            <th className="border border-gray-300 p-2 font-semibold">تاریخ</th>
+            <th className="border border-gray-300 p-2 font-semibold">شرح</th>
+            <th className="border border-gray-300 p-2 font-semibold">بدهکار</th>
+            <th className="border border-gray-300 p-2 font-semibold">بستانکار</th>
+          </tr>
+        </thead>
+        <tbody>
+          {transactions.length > 0 ? transactions.map((t, index) => (
+            <tr key={t.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+              {showTracking && <td className="border border-gray-300 p-2 text-center">{t.tracking || ''}</td>}
+              <td className="border border-gray-300 p-2 text-center">{formatDateForPrint(t.date)}</td>
+              <td className="border border-gray-300 p-2">{t.description}</td>
+              <td className="border border-gray-300 p-2 text-left font-mono">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
+              <td className="border border-gray-300 p-2 text-left font-mono">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
+            </tr>
+          )) : (
+            <tr>
+                <td colSpan={showTracking ? 5 : 4} className="text-center p-4 text-gray-500 border border-gray-300">موردی یافت نشد.</td>
+            </tr>
+          )}
+        </tbody>
+        <tfoot>
+            <tr className="bg-gray-200 font-bold">
+                <td colSpan={showTracking ? 3 : 2} className="border border-gray-300 p-2 text-center">جمع اقلام باز</td>
+                <td className="border border-gray-300 p-2 text-left font-mono">{currencyFormatter.format(totals.debit)}</td>
+                <td className="border border-gray-300 p-2 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
+            </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+};
+
+const SimpleSummary: React.FC<{ totalsA: Totals, totalsB: Totals, nameA: string, nameB: string }> = ({ totalsA, totalsB, nameA, nameB }) => {
+    const netA = totalsA.debit - totalsA.credit;
+    const netB = totalsB.debit - totalsB.credit;
+    
+    return (
+        <div className="mt-8 border-t-2 border-gray-400 pt-6">
+            <h2 className="text-xl font-bold text-center mb-4">خلاصه وضعیت اقلام باز</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-center">
+                <div className="border border-gray-300 rounded p-4">
+                    <h4 className="font-bold text-lg mb-2">{nameA}</h4>
+                    <p>جمع بدهکار باز: <span className="font-mono">{currencyFormatter.format(totalsA.debit)}</span></p>
+                    <p>جمع بستانکار باز: <span className="font-mono">{currencyFormatter.format(totalsA.credit)}</span></p>
+                    <p className="font-bold mt-2 border-t border-gray-300 pt-2">
+                        خالص مغایرت: <span className="font-mono">{currencyFormatter.format(netA)}</span>
+                    </p>
+                </div>
+                 <div className="border border-gray-300 rounded p-4">
+                    <h4 className="font-bold text-lg mb-2">{nameB}</h4>
+                    <p>جمع بدهکار باز: <span className="font-mono">{currencyFormatter.format(totalsB.debit)}</span></p>
+                    <p>جمع بستانکار باز: <span className="font-mono">{currencyFormatter.format(totalsB.credit)}</span></p>
+                     <p className="font-bold mt-2 border-t border-gray-300 pt-2">
+                        خالص مغایرت: <span className="font-mono">{currencyFormatter.format(netB)}</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const StandardReconciliationView: React.FC<{
+    nameA: string;
+    nameB: string;
+    balanceA: Balance;
+    balanceB: Balance;
+    unmatchedA: Transaction[];
+    unmatchedB: Transaction[];
+}> = ({ nameA, nameB, balanceA, balanceB, unmatchedA, unmatchedB }) => {
+    const totalsA = calculateTotals(unmatchedA);
+    const totalsB = calculateTotals(unmatchedB);
+
+    // Convert balances to signed numbers for calculation
+    // Debit is positive, Credit is negative
+    const numericBalanceA = balanceA.type === 'debit' ? balanceA.amount : -balanceA.amount;
+    const numericBalanceB = balanceB.type === 'debit' ? balanceB.amount : -balanceB.amount;
+
+    // Standard reconciliation logic
+    const adjustedBalanceA = numericBalanceA + totalsB.credit - totalsB.debit;
+    const adjustedBalanceB = numericBalanceB + totalsA.debit - totalsA.credit;
+    
+    const balanceTypeA = balanceA.type === 'debit' ? 'بدهکار' : 'بستانکار';
+    const balanceTypeB = balanceB.type === 'debit' ? 'بدهکار' : 'بستانکار';
+
+    const adjustedBalanceTypeA = adjustedBalanceA >= 0 ? 'بدهکار' : 'بستانکار';
+    const adjustedBalanceDisplayA = Math.abs(adjustedBalanceA);
+    const adjustedBalanceTypeB = adjustedBalanceB >= 0 ? 'بدهکار' : 'بستانکار';
+    const adjustedBalanceDisplayB = Math.abs(adjustedBalanceB);
+
+    const difference = Math.abs(adjustedBalanceA - adjustedBalanceB);
+    const isBalanced = difference < TOLERANCE;
+    
+    return (
+        <div className="mt-8 border-t-2 border-gray-400 pt-6">
+             <h2 className="text-xl font-bold text-center mb-4">صورت مغایرت استاندارد</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Side A Reconciliation */}
+                <div className="border border-gray-300 p-4 rounded-lg">
+                    <table className="w-full text-sm">
+                        <tbody>
+                            <tr>
+                                <td className="font-bold pb-2">مانده طبق صورتحساب {nameA} ({balanceTypeA})</td>
+                                <td className="text-left font-mono pb-2">{currencyFormatter.format(balanceA.amount)}</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={2} className="font-semibold pt-2">اضافه می‌شود:</td>
+                            </tr>
+                            <tr>
+                                <td className="pr-4">اقلام بستانکار باز در {nameB}</td>
+                                <td className="text-left font-mono">{currencyFormatter.format(totalsB.credit)}</td>
+                            </tr>
+                             <tr>
+                                <td colSpan={2} className="font-semibold pt-2">کسر می‌شود:</td>
+                            </tr>
+                             <tr>
+                                <td className="pr-4">اقلام بدهکار باز در {nameB}</td>
+                                <td className="text-left font-mono">({currencyFormatter.format(totalsB.debit)})</td>
+                            </tr>
+                            <tr className="border-t-2 border-gray-300 font-bold">
+                                <td className="pt-2">مانده تعدیل شده {nameA} ({adjustedBalanceTypeA})</td>
+                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceDisplayA)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Side B Reconciliation */}
+                 <div className="border border-gray-300 p-4 rounded-lg">
+                    <table className="w-full text-sm">
+                        <tbody>
+                            <tr>
+                                <td className="font-bold pb-2">مانده طبق صورتحساب {nameB} ({balanceTypeB})</td>
+                                <td className="text-left font-mono pb-2">{currencyFormatter.format(balanceB.amount)}</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={2} className="font-semibold pt-2">اضافه می‌شود:</td>
+                            </tr>
+                             <tr>
+                                <td className="pr-4">اقلام بدهکار باز در {nameA}</td>
+                                <td className="text-left font-mono">{currencyFormatter.format(totalsA.debit)}</td>
+                            </tr>
+                             <tr>
+                                <td colSpan={2} className="font-semibold pt-2">کسر می‌شود:</td>
+                            </tr>
+                            <tr>
+                                <td className="pr-4">اقلام بستانکار باز در {nameA}</td>
+                                <td className="text-left font-mono">({currencyFormatter.format(totalsA.credit)})</td>
+                            </tr>
+                            <tr className="border-t-2 border-gray-300 font-bold">
+                                <td className="pt-2">مانده تعدیل شده {nameB} ({adjustedBalanceTypeB})</td>
+                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceDisplayB)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div className="mt-6 text-center p-4 rounded-lg border-2">
+                {isBalanced ? (
+                    <p className="font-bold text-lg" style={{color: 'green'}}>
+                        صورت مغایرت با موفقیت انجام شد. مانده‌های تعدیل شده برابر هستند.
+                    </p>
+                ) : (
+                     <p className="font-bold text-lg" style={{color: 'red'}}>
+                        هشدار: مغایرت نهایی به مبلغ 
+                        <span className="font-mono mx-1">{currencyFormatter.format(difference)}</span>
+                        وجود دارد.
+                    </p>
+                )}
+            </div>
+
+        </div>
+    );
+};
+
+export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, partyBName, balances, printType }) => {
+  const today = new Date().toLocaleDateString('fa-IR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const totalsA = calculateTotals(results.unmatchedA);
+  const totalsB = calculateTotals(results.unmatchedB);
+  
+  const hasTrackingData = useMemo(() => 
+      results.unmatchedA.some(t => !!t.tracking) || results.unmatchedB.some(t => !!t.tracking),
+  [results]);
+  
+  const hasBalances = balances && balances.balanceA && balances.balanceB;
+
+  return (
+    <div id="print-area" className="p-8 bg-white text-black" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
+      <div className="w-full max-w-4xl mx-auto border-2 border-gray-500 p-6">
+        <header className="text-center mb-8 pb-4 border-b-2 border-gray-400">
+          <h1 className="text-3xl font-bold">صورت مغایرت حساب</h1>
+          <p className="text-lg mt-2">
+            مابین <strong>{partyAName}</strong> و <strong>{partyBName}</strong>
+          </p>
+          <p className="text-sm text-gray-600">تاریخ تهیه: {today}</p>
+        </header>
+        
+        <main>
+            {printType === 'full' && (
+                <>
+                    <h2 className="text-xl font-bold text-center mb-4">اقلام باز (مغایرت)</h2>
+                    <div className="flex flex-col md:flex-row-reverse gap-4">
+                        <UnmatchedTable transactions={results.unmatchedA} partyName={partyAName} totals={totalsA} showTracking={hasTrackingData} />
+                        <UnmatchedTable transactions={results.unmatchedB} partyName={partyBName} totals={totalsB} showTracking={hasTrackingData} />
+                    </div>
+                </>
+            )}
+          
+            {hasBalances ? (
+                <StandardReconciliationView 
+                    nameA={partyAName}
+                    nameB={partyBName}
+                    balanceA={balances!.balanceA!}
+                    balanceB={balances!.balanceB!}
+                    unmatchedA={results.unmatchedA}
+                    unmatchedB={results.unmatchedB}
+                />
+            ) : (
+                printType === 'full' && <SimpleSummary totalsA={totalsA} totalsB={totalsB} nameA={partyAName} nameB={partyBName} />
+            )}
+        </main>
+
+        <footer className="mt-24 text-sm text-gray-800">
+            <div className="flex justify-around">
+              <div className="text-center">
+                  <p className="mb-12 border-b border-gray-400 min-w-[150px]">&nbsp;</p>
+                  <p className="font-semibold">تهیه کننده</p>
+              </div>
+              <div className="text-center">
+                  <p className="mb-12 border-b border-gray-400 min-w-[150px]">&nbsp;</p>
+                  <p className="font-semibold">تایید کننده</p>
+              </div>
+            </div>
+        </footer>
+      </div>
+    </div>
+  );
+};

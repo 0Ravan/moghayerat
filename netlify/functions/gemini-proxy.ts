@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import type { Transaction, AISuggestion } from '../../types';
+import type { Transaction, AISuggestion } from '../../src/types';
 
 // Helper function to format date, which arrives as an ISO string from the client
 const formatDateForAI = (dateStr: string): string => {
