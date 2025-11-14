@@ -1,3 +1,4 @@
+
 import React, { useState, useCallback, useMemo } from 'react';
 import { FileUpload } from './components/FileUpload';
 import { ResultsDisplay } from './components/ResultsDisplay';
@@ -8,6 +9,7 @@ import { reconcileTransactions, performAdvancedSumMatching } from './services/re
 import { suggestMatch } from './services/geminiService';
 import type { Transaction, ReconciliationResult, AISuggestion, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon } from './components/Icons';
+import { LoginScreen } from './components/LoginScreen';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
@@ -17,6 +19,7 @@ const initialReconOptions: ReconOptionsType = {
 };
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [fileA, setFileA] = useState<{ name: string; data: Transaction[] } | null>(null);
   const [fileB, setFileB] = useState<{ name: string; data: Transaction[] } | null>(null);
   const [results, setResults] = useState<ReconciliationResult | null>(null);
@@ -73,6 +76,10 @@ export default function App() {
   
   const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
   const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
+
+  if (!isAuthenticated) {
+    return <LoginScreen onLoginSuccess={() => setIsAuthenticated(true)} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-200 p-4 sm:p-6 lg:p-8">
