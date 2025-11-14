@@ -1,4 +1,3 @@
-
 export interface Transaction {
   id: string;
   type?: string;
@@ -7,17 +6,40 @@ export interface Transaction {
   debit: number;
   credit: number;
   row: number; // Original row number from Excel
+  tracking?: string; // New optional tracking field
 }
 
+// Represents a simple one-to-one match
 export interface MatchedTransactionPair {
+  type: 'one-to-one';
   a: Transaction;
   b: Transaction;
 }
 
+// Represents a match where multiple items from one list sum up to one or more items in another
+export interface GroupedMatch {
+  type: 'many-to-one' | 'one-to-many' | 'many-to-many';
+  a: Transaction[]; // Always an array, even if one item
+  b: Transaction[]; // Always an array, even if one item
+}
+
+export type Match = MatchedTransactionPair | GroupedMatch;
+
+export interface Balance {
+  amount: number;
+  type: 'debit' | 'credit';
+}
+
+export interface BalanceInfo {
+  balanceA?: Balance;
+  balanceB?: Balance;
+}
+
 export interface ReconciliationResult {
-  matched: MatchedTransactionPair[];
+  matched: Match[];
   unmatchedA: Transaction[];
   unmatchedB: Transaction[];
+  balances?: BalanceInfo;
 }
 
 export interface AISuggestion {
@@ -30,4 +52,5 @@ export interface ReconciliationOptions {
   matchType: 'cross' | 'direct';
   useDate: boolean;
   dateWindow: number; // in days
+  useTracking: boolean; // New option for matching by tracking code
 }

@@ -1,4 +1,3 @@
-
 import React from 'react';
 import type { ReconciliationOptions as ReconOptionsType } from '../types';
 
@@ -15,7 +14,7 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
   return (
     <div className="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-6">
       <h3 className="text-xl font-bold text-slate-100 mb-4">تنظیمات مغایرت‌گیری</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         
         {/* Matching Logic Section */}
         <div>
@@ -30,7 +29,7 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                 onChange={() => handleOptionChange('matchType', 'cross')}
                 className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 focus:ring-cyan-600"
               />
-              <span className="mr-3 text-slate-300">تطبیق متقاطع (بدهکار ↔ بستانکار)</span>
+              <span className="ml-3 text-slate-300">متقاطع (بدهکار ↔ بستانکار)</span>
             </label>
             <label className="flex items-center p-3 bg-slate-700/50 rounded-md cursor-pointer hover:bg-slate-700">
               <input
@@ -41,14 +40,14 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                 onChange={() => handleOptionChange('matchType', 'direct')}
                 className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 focus:ring-cyan-600"
               />
-              <span className="mr-3 text-slate-300">تطبیق مستقیم (بدهکار ↔ بدهکار)</span>
+              <span className="ml-3 text-slate-300">مستقیم (بدهکار ↔ بدهکار)</span>
             </label>
           </div>
         </div>
 
         {/* Date Condition Section */}
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-2">شرایط تطبیق</label>
+          <label className="block text-sm font-medium text-slate-300 mb-2">شرط تاریخ</label>
           <div className="flex items-center p-3 bg-slate-700/50 rounded-md">
             <input
               id="useDate"
@@ -58,7 +57,7 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
               className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 rounded focus:ring-cyan-600"
             />
             <label htmlFor="useDate" className="mr-3 text-slate-300">
-              تطبیق فقط در صورت نزدیکی تاریخ تا
+              تطبیق با بازه زمانی
             </label>
             <input
               type="number"
@@ -71,6 +70,24 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
             <span className="text-slate-300">روز</span>
           </div>
         </div>
+
+        {/* Tracking Code Matching Section */}
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-2">شرط ردگیری</label>
+          <div className="flex items-center p-3 bg-slate-700/50 rounded-md">
+            <input
+              id="useTracking"
+              type="checkbox"
+              checked={options.useTracking}
+              onChange={(e) => handleOptionChange('useTracking', e.target.checked)}
+              className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 rounded focus:ring-cyan-600"
+            />
+            <label htmlFor="useTracking" className="mr-3 text-slate-300">
+              تطبیق بر اساس ستون ردگیری
+            </label>
+          </div>
+        </div>
+
       </div>
     </div>
   );

@@ -115,7 +115,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
           description: ['شرح', 'description'],
           debit: ['بدهکار', 'debit'],
           credit: ['بستانکار', 'credit'],
-          type: ['نوع', 'type']
+          type: ['نوع', 'type'],
+          tracking: ['ردگیری', 'tracking', 'trace', 'کد رهگیری', 'کد ردگیری']
       };
       
       const headerMapping: { [key: string]: string | undefined } = {};
@@ -137,6 +138,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
         const credit = parseFloat(row[headerMapping.credit!] || 0);
         const date = row[headerMapping.date!] ? parseJalaliDate(row[headerMapping.date!]) : new Date();
         const description = row[headerMapping.description!] ? String(row[headerMapping.description!]) : '';
+        const tracking = headerMapping.tracking ? String(row[headerMapping.tracking!]) : undefined;
 
         return {
           id: `r${index}-${Date.now()}`,
@@ -145,6 +147,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
           debit,
           credit,
           type: headerMapping.type ? String(row[headerMapping.type!]) : undefined,
+          tracking,
           row: index + 2, // Excel rows are 1-based, plus 1 for the header
         };
       });

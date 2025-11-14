@@ -1,18 +1,19 @@
-
 import React, { useState, useCallback, useMemo } from 'react';
 import { FileUpload } from './components/FileUpload';
 import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
-import { reconcileTransactions } from './services/reconciliationService';
+import { BalanceInput } from './components/BalanceInput';
+import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
 import { suggestMatch } from './services/geminiService';
-import type { Transaction, ReconciliationResult, AISuggestion, ReconciliationOptions as ReconOptionsType } from './types';
+import type { Transaction, ReconciliationResult, AISuggestion, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon } from './components/Icons';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
   useDate: false,
   dateWindow: 3,
+  useTracking: false,
 };
 
 export default function App() {
@@ -20,28 +21,58 @@ export default function App() {
   const [fileB, setFileB] = useState<{ name: string; data: Transaction[] } | null>(null);
   const [results, setResults] = useState<ReconciliationResult | null>(null);
   const [isReconciling, setIsReconciling] = useState<boolean>(false);
+  const [isAdvancedReconciling, setIsAdvancedReconciling] = useState<boolean>(false);
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
+  const [balances, setBalances] = useState<BalanceInfo>({});
 
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
+      setResults(null); // Clear previous results
       // Simulate processing time for better UX
       setTimeout(() => {
-        const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions);
+        const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions, balances);
         setResults(reconciliationResults);
         setIsReconciling(false);
       }, 500);
     }
-  }, [fileA, fileB, reconOptions]);
+  }, [fileA, fileB, reconOptions, balances]);
+
+  const handleAdvancedReconcile = useCallback(() => {
+    if (!results) return;
+
+    setIsAdvancedReconciling(true);
+    setTimeout(() => { 
+        const { newMatches, updatedUnmatchedA, updatedUnmatchedB } = performAdvancedSumMatching(
+            results.unmatchedA,
+            results.unmatchedB,
+            reconOptions
+        );
+
+        if (newMatches.length > 0) {
+             setResults(prevResults => ({
+                ...prevResults!,
+                matched: [...prevResults!.matched, ...newMatches],
+                unmatchedA: updatedUnmatchedA,
+                unmatchedB: updatedUnmatchedB,
+            }));
+        }
+       
+        setIsAdvancedReconciling(false);
+    }, 500);
+  }, [results, reconOptions]);
+
 
   const handleReset = () => {
     setFileA(null);
     setFileB(null);
     setResults(null);
     setReconOptions(initialReconOptions);
+    setBalances({});
   };
-
-  const canReconcile = useMemo(() => fileA && fileB && !isReconciling, [fileA, fileB, isReconciling]);
+  
+  const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
+  const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-200 p-4 sm:p-6 lg:p-8">
@@ -54,26 +85,28 @@ export default function App() {
             </h1>
           </div>
           <div className="flex items-center gap-4">
-             {results && (
+             {(filesLoaded) && (
                 <button
                     onClick={handleReset}
                     className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md transition-colors duration-200"
                 >
-                    شروع مجدد
+                    بارگذاری مجدد فایل‌ها
                 </button>
             )}
-            <button
-              onClick={handleReconcile}
-              disabled={!canReconcile}
-              className="px-6 py-2 bg-cyan-600 text-white rounded-md disabled:bg-slate-600 disabled:cursor-not-allowed hover:bg-cyan-700 transition-all duration-200 font-semibold"
-            >
-              {isReconciling ? 'در حال پردازش...' : 'شروع مغایرت‌گیری'}
-            </button>
+            {filesLoaded && !results && (
+                <button
+                onClick={handleReconcile}
+                disabled={!canReconcile}
+                className="px-6 py-2 bg-cyan-600 text-white rounded-md disabled:bg-slate-600 disabled:cursor-not-allowed hover:bg-cyan-700 transition-all duration-200 font-semibold"
+                >
+                {isReconciling ? 'در حال پردازش...' : 'اجرای مغایرت‌گیری'}
+                </button>
+            )}
           </div>
         </header>
 
         <main>
-          {!results ? (
+          {!filesLoaded ? (
             <>
               <Instructions />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
@@ -90,20 +123,35 @@ export default function App() {
                   fileData={fileB}
                 />
               </div>
-              {fileA && fileB && (
+            </>
+          ) : (
+            <div className="space-y-8">
+                <BalanceInput 
+                  balances={balances}
+                  onBalanceChange={setBalances}
+                  fileAName={fileA?.name || 'فایل اول'}
+                  fileBName={fileB?.name || 'فایل دوم'}
+                />
                 <ReconciliationOptions 
                   options={reconOptions}
                   onOptionsChange={setReconOptions}
                 />
-              )}
-            </>
-          ) : (
-            <ResultsDisplay 
-              results={results} 
-              fileAName={fileA?.name || 'فایل اول'} 
-              fileBName={fileB?.name || 'فایل دوم'}
-              getAiSuggestion={suggestMatch}
-            />
+                {(isReconciling) && (
+                    <div className="text-center py-10">
+                        <p className="text-lg text-cyan-400">در حال اجرای منطق مغایرت‌گیری...</p>
+                    </div>
+                )}
+                {results && (
+                    <ResultsDisplay 
+                    results={results} 
+                    fileAName={fileA?.name || 'فایل اول'} 
+                    fileBName={fileB?.name || 'فایل دوم'}
+                    getAiSuggestion={suggestMatch}
+                    onAdvancedReconcile={handleAdvancedReconcile}
+                    isAdvancedReconciling={isAdvancedReconciling}
+                    />
+                )}
+            </div>
           )}
         </main>
       </div>
