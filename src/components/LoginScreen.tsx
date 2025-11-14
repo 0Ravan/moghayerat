@@ -75,9 +75,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {isLoggingIn ? 'در حال ورود...' : 'ورود'}
           </button>
         </div>
-        <p className="text-xs text-slate-500 mt-4 text-center">
-            رمز عبور پیش‌فرض: Recon@123
-        </p>
       </div>
     </div>
   );
