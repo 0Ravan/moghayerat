@@ -129,6 +129,11 @@ const StandardReconciliationView: React.FC<{
     const balanceTypeA = balanceA.type === 'debit' ? 'بدهکار' : 'بستانکار';
     const balanceTypeB = balanceB.type === 'debit' ? 'بدهکار' : 'بستانکار';
 
+    const adjustedBalanceTypeA = adjustedBalanceA >= 0 ? 'بدهکار' : 'بستانکار';
+    const adjustedBalanceDisplayA = Math.abs(adjustedBalanceA);
+    const adjustedBalanceTypeB = adjustedBalanceB >= 0 ? 'بدهکار' : 'بستانکار';
+    const adjustedBalanceDisplayB = Math.abs(adjustedBalanceB);
+
     const difference = Math.abs(adjustedBalanceA - adjustedBalanceB);
     const isBalanced = difference < TOLERANCE;
     
@@ -159,8 +164,8 @@ const StandardReconciliationView: React.FC<{
                                 <td className="text-left font-mono">({currencyFormatter.format(totalsB.debit)})</td>
                             </tr>
                             <tr className="border-t-2 border-gray-300 font-bold">
-                                <td className="pt-2">مانده تعدیل شده {nameA}</td>
-                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceA)}</td>
+                                <td className="pt-2">مانده تعدیل شده {nameA} ({adjustedBalanceTypeA})</td>
+                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceDisplayA)}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -189,8 +194,8 @@ const StandardReconciliationView: React.FC<{
                                 <td className="text-left font-mono">({currencyFormatter.format(totalsA.credit)})</td>
                             </tr>
                             <tr className="border-t-2 border-gray-300 font-bold">
-                                <td className="pt-2">مانده تعدیل شده {nameB}</td>
-                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceB)}</td>
+                                <td className="pt-2">مانده تعدیل شده {nameB} ({adjustedBalanceTypeB})</td>
+                                <td className="text-left font-mono pt-2">{currencyFormatter.format(adjustedBalanceDisplayB)}</td>
                             </tr>
                         </tbody>
                     </table>
