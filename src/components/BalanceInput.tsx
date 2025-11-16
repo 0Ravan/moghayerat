@@ -19,7 +19,19 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
     let newBalance: Balance;
 
     if (field === 'amount') {
-      const numericValue = typeof value === 'string' ? parseFloat(value.replace(/,/g, '')) : value;
+      let sanitizedValue = String(value);
+      
+      // Remove thousand separators (Persian and English)
+      sanitizedValue = sanitizedValue.replace(/[,٬]/g, '');
+
+      // Convert Persian/Arabic numerals to Latin numerals
+      sanitizedValue = sanitizedValue.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
+      sanitizedValue = sanitizedValue.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
+      
+      // Remove any remaining non-numeric characters except for a decimal point.
+      sanitizedValue = sanitizedValue.replace(/[^\d.]/g, '');
+
+      const numericValue = parseFloat(sanitizedValue);
       newBalance = {
         ...currentBalance,
         amount: isNaN(numericValue) ? 0 : numericValue,
@@ -31,7 +43,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
       };
     }
     
-    // If amount is 0, we can treat it as undefined
+    // If amount is 0, we can treat it as undefined to clear the input
     if (newBalance.amount === 0) {
         const { [party]: _, ...rest } = balances;
         onBalanceChange(rest);
