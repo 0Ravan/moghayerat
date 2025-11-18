@@ -1,7 +1,9 @@
+
 export interface Transaction {
   id: string;
   type?: string;
-  date: Date;
+  date: Date; // Normalized Gregorian date for sorting/calculations
+  originalDate: string; // Raw string from Excel for display
   description: string;
   debit: number;
   credit: number;

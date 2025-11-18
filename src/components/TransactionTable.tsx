@@ -1,8 +1,8 @@
+
 import React, { useState, useMemo } from 'react';
 import type { Transaction, Match, AISuggestion } from '../types';
 import { Spinner } from './Spinner';
 import { WandIcon } from './Icons';
-import { convertGregorianToJalali } from '../utils/dateConverter';
 
 interface TransactionTableProps {
   matchedData?: Match[];
@@ -17,31 +17,15 @@ interface TransactionTableProps {
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
 
-const formatDate = (date: Date): string => {
-    if (!date || isNaN(date.getTime())) {
-        return 'نامعتبر';
-    }
-    try {
-        const gy = date.getUTCFullYear();
-        const gm = date.getUTCMonth() + 1;
-        const gd = date.getUTCDate();
-        
-        const { jy, jm, jd } = convertGregorianToJalali(gy, gm, gd);
-
-        const formattedMonth = jm < 10 ? '0' + jm : jm;
-        const formattedDay = jd < 10 ? '0' + jd : jd;
-
-        return `${jy}/${formattedMonth}/${formattedDay}`;
-    } catch (e) {
-        console.error("Error formatting date to Jalali:", date, e);
-        return date.toLocaleDateString('fa-IR');
-    }
+// We now prefer the original date string from the file
+const DisplayDate: React.FC<{ transaction: Transaction }> = ({ transaction }) => {
+    return <span>{transaction.originalDate || '---'}</span>;
 };
 
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
         {showTracking && <td className="p-2 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        <td className="p-2 text-sm text-slate-300">{formatDate(transaction.date)}</td>
+        <td className="p-2 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={transaction} /></td>
         <td className="p-2 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-2 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
         <td className="p-2 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
@@ -145,7 +129,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         <tr className={rowClass}>
           <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300">{formatDate(transaction.date)}</td>
+          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={transaction} /></td>
           <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
@@ -183,13 +167,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       return (
         <tr key={rowId} className={index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.a.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300">{formatDate(match.a.date)}</td>
+          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={match.a} /></td>
           <td className="p-3 text-sm text-slate-200">{match.a.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
           <td className="w-px bg-slate-600"></td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.b.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300">{formatDate(match.b.date)}</td>
+          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={match.b} /></td>
           <td className="p-3 text-sm text-slate-200">{match.b.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
@@ -247,7 +231,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   
   const colCountA = hasTrackingData ? 5 : 4;
   const colCountB = hasTrackingData ? 6 : 5;
-  const unmatchedColSpan = hasTrackingData ? 7 : 6;
 
   return (
     <div className="overflow-x-auto">

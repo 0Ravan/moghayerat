@@ -1,9 +1,10 @@
+
 import React, { useState, useCallback } from 'react';
 import type { Transaction } from '../types';
-import { UploadIcon, FileIcon, CheckCircleIcon } from './Icons';
+import { UploadIcon, CheckCircleIcon } from './Icons';
 import { convertJalaliToGregorian } from '../utils/dateConverter';
 
-// SheetJS is loaded from CDN, declare it to satisfy TypeScript
+// SheetJS is loaded from CDN
 declare var XLSX: any;
 
 interface FileUploadProps {
@@ -13,73 +14,61 @@ interface FileUploadProps {
   fileData: { name: string; data: Transaction[] } | null;
 }
 
-// Helper to parse Jalali dates that might be in different formats
-const parseJalaliDate = (dateInput: string | number): Date => {
-    // A nested helper to attempt conversion and handle errors
-    const tryConvert = (year: number, month: number, day: number): Date | null => {
-        // Basic validation for Jalali date components
-        if (year > 1300 && year < 1500 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-            try {
-                const { gy, gm, gd } = convertJalaliToGregorian(year, month, day);
-                // Use UTC to prevent timezone shifts during calculations
-                return new Date(Date.UTC(gy, gm - 1, gd));
-            } catch (e) {
-                 console.error(`Error converting Jalali date: ${year}/${month}/${day}`, e);
-                 return null; // Conversion failed
-            }
-        }
-        return null;
+// Helper to parse Jalali dates into a usable Date object for logic
+// Returns { date: Date, raw: string }
+const processDate = (dateInput: string | number): { date: Date, raw: string } => {
+    const createUtcDate = (y: number, m: number, d: number) => {
+        // Create date at NOON UTC to avoid timezone shifts
+        return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
     };
 
-    // Case 1: Input is a number
-    if (typeof dateInput === 'number') {
-        const dateNumStr = dateInput.toString();
-        // Check if it's likely a YYYYMMDD format (e.g., 14030101)
-        if (dateNumStr.length === 8 && dateInput > 13000101) {
-            const year = parseInt(dateNumStr.substring(0, 4), 10);
-            const month = parseInt(dateNumStr.substring(4, 6), 10);
-            const day = parseInt(dateNumStr.substring(6, 8), 10);
-            const convertedDate = tryConvert(year, month, day);
-            if (convertedDate) return convertedDate;
-        }
-        
-        // Otherwise, assume it's an Excel date serial number
+    let rawStr = dateInput ? dateInput.toString().trim() : '';
+    
+    // Case 1: Excel Serial Date (Number like 45000)
+    // If input is a number and clearly not a Jalali YYYYMMDD (e.g. < 13000000)
+    if (typeof dateInput === 'number' && dateInput < 100000) {
         const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-        return new Date(excelEpoch.getTime() + dateInput * 24 * 60 * 60 * 1000);
-    }
-    
-    // Case 2: Input is a string
-    const dateStr = dateInput.toString().trim();
-    
-    // Check for YYYYMMDD format in string (e.g., "14030101")
-    if (dateStr.length === 8 && /^\d{8}$/.test(dateStr)) {
-        const year = parseInt(dateStr.substring(0, 4), 10);
-        const month = parseInt(dateStr.substring(4, 6), 10);
-        const day = parseInt(dateStr.substring(6, 8), 10);
-        const convertedDate = tryConvert(year, month, day);
-        if (convertedDate) return convertedDate;
+        const jsDate = new Date(excelEpoch.getTime() + dateInput * 24 * 60 * 60 * 1000);
+        
+        // Format raw string for display as YYYY/MM/DD based on the JS Date (Gregorian unfortunately, unless we convert back)
+        // But usually accounting excels in Iran use Text or Number (YYYYMMDD) for Jalali.
+        // If it is a serial date, it's likely Gregorian 2024...
+        // We will return the Gregorian Date.
+        return { 
+            date: jsDate, 
+            raw: jsDate.toLocaleDateString('fa-IR') // Best effort display
+        };
     }
 
-    // Check for YYYY/MM/DD or YYYY-MM-DD formats
-    const normalizedDateStr = dateStr.replace(/[-.\\]/g, '/');
-    const parts = normalizedDateStr.split('/');
+    // Convert Persian digits to English
+    const normalizedStr = rawStr.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
     
-    if (parts.length === 3) {
-        const [p1, p2, p3] = parts.map(p => parseInt(p.trim(), 10));
-        if (!isNaN(p1) && !isNaN(p2) && !isNaN(p3)) {
-            const convertedDate = tryConvert(p1, p2, p3);
-            if (convertedDate) return convertedDate;
+    // Regex to find Jalali YYYY/MM/DD or YYYYMMDD
+    // Looks for 4 digits (1300-1499), optionally separator, 1-2 digits, optionally separator, 1-2 digits
+    const match = normalizedStr.match(/(1[34]\d{2})[\/\-\.]?(\d{1,2})[\/\-\.]?(\d{1,2})/);
+
+    if (match) {
+        const y = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10);
+        const d = parseInt(match[3], 10);
+
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            const { gy, gm, gd } = convertJalaliToGregorian(y, m, d);
+            return {
+                date: createUtcDate(gy, gm, gd),
+                raw: rawStr // Keep original string for display
+            };
         }
     }
 
-    // Fallback for other string formats (like ISO strings if file is re-processed)
-    const parsedDate = new Date(dateStr);
-    if (!isNaN(parsedDate.getTime())) {
-        return parsedDate;
+    // Fallback: Try standard Date parse
+    const fallbackDate = new Date(normalizedStr);
+    if (!isNaN(fallbackDate.getTime())) {
+        return { date: fallbackDate, raw: rawStr };
     }
 
-    console.warn(`Could not parse date: "${dateInput}". Using current date as fallback.`);
-    return new Date(); // Final fallback
+    // Final Failure
+    return { date: new Date(), raw: rawStr };
 };
 
 
@@ -99,30 +88,33 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       const workbook = XLSX.read(data);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      const json: any[] = XLSX.utils.sheet_to_json(worksheet);
+      
+      // Use raw: true to get the actual cell values, not formatted text if possible, 
+      // but for dates, sometimes formatted text is better if excel stored it as string.
+      const json: any[] = XLSX.utils.sheet_to_json(worksheet, { raw: true });
 
       if (json.length === 0) {
         throw new Error("فایل اکسل خالی است یا هیچ داده‌ای در شیت اول یافت نشد.");
       }
 
-      // --- New Robust Header Detection Logic ---
+      // --- Robust Header Detection ---
       const normalizeHeader = (h: string) => h.toString().trim().toLowerCase();
       const originalHeaders = Object.keys(json[0]);
       const normalizedHeaders = originalHeaders.map(normalizeHeader);
 
       const columnMap: { [key: string]: string[] } = {
-          date: ['تاریخ', 'date'],
-          description: ['شرح', 'description'],
-          debit: ['بدهکار', 'debit'],
-          credit: ['بستانکار', 'credit'],
+          date: ['تاریخ', 'date', 'زمان', 'تاریخ سند'],
+          description: ['شرح', 'description', 'babat', 'tozih', 'توضیحات'],
+          debit: ['بدهکار', 'debit', 'bed'],
+          credit: ['بستانکار', 'credit', 'bes'],
           type: ['نوع', 'type'],
-          tracking: ['ردگیری', 'tracking', 'trace', 'کد رهگیری', 'کد ردگیری']
+          tracking: ['ردگیری', 'tracking', 'trace', 'کد رهگیری', 'کد ردگیری', 'شماره سند', 'سند', 'referencenumber']
       };
       
       const headerMapping: { [key: string]: string | undefined } = {};
       for (const colType in columnMap) {
           const possibleNames = columnMap[colType].map(name => name.toLowerCase());
-          const foundIndex = normalizedHeaders.findIndex(h => possibleNames.includes(h));
+          const foundIndex = normalizedHeaders.findIndex(h => possibleNames.some(p => h.includes(p)));
           if (foundIndex > -1) {
               headerMapping[colType] = originalHeaders[foundIndex];
           }
@@ -131,24 +123,27 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       if (!headerMapping.date || !headerMapping.description || (!headerMapping.debit && !headerMapping.credit)) {
           throw new Error(`ستون‌های ضروری یافت نشد. لطفاً مطمئن شوید فایل شما شامل ستون‌های "تاریخ"، "شرح"، و "بدهکار" یا "بستانکار" می‌باشد.`);
       }
-      // --- End of New Logic ---
 
       const transactions: Transaction[] = json.map((row, index) => {
         const debit = parseFloat(row[headerMapping.debit!] || 0);
         const credit = parseFloat(row[headerMapping.credit!] || 0);
-        const date = row[headerMapping.date!] ? parseJalaliDate(row[headerMapping.date!]) : new Date();
+        const rawDateInput = row[headerMapping.date!];
+        
+        const { date, raw } = processDate(rawDateInput);
+
         const description = row[headerMapping.description!] ? String(row[headerMapping.description!]) : '';
-        const tracking = headerMapping.tracking ? String(row[headerMapping.tracking!]) : undefined;
+        const tracking = headerMapping.tracking ? String(row[headerMapping.tracking!] || '') : undefined;
 
         return {
-          id: `r${index}-${Date.now()}`,
-          date,
+          id: `r${index}-${Date.now()}-${Math.random()}`,
+          date: date,
+          originalDate: raw, // Store exact input for display
           description,
           debit,
           credit,
           type: headerMapping.type ? String(row[headerMapping.type!]) : undefined,
           tracking,
-          row: index + 2, // Excel rows are 1-based, plus 1 for the header
+          row: index + 2,
         };
       });
 

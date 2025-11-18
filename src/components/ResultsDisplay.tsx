@@ -1,11 +1,16 @@
+
 import React, { useState } from 'react';
 import type { ReconciliationResult, Transaction, AISuggestion } from '../types';
 import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { Spinner } from './Spinner';
 
-// SheetJS is loaded from CDN, declare it to satisfy TypeScript
-declare var XLSX: any;
+// SheetJS is loaded from CDN. Using window to access it safely.
+declare global {
+    interface Window {
+        XLSX: any;
+    }
+}
 
 type Tab = 'matched' | 'unmatchedA' | 'unmatchedB';
 
@@ -30,7 +35,19 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
     }`;
 
   const handleExportToExcel = () => {
-    const formatDateForExcel = (date: Date) => new Date(date).toLocaleDateString('fa-IR-u-nu-latn');
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+        alert('کتابخانه اکسل بارگذاری نشده است.');
+        return;
+    }
+
+    const formatDateForExcel = (date: Date) => {
+        try {
+             return new Date(date).toLocaleDateString('fa-IR-u-nu-latn');
+        } catch (e) {
+            return '';
+        }
+    };
 
     const wb = XLSX.utils.book_new();
 
@@ -43,7 +60,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
       'بستانکار': t.credit,
     }));
     const wsA = XLSX.utils.json_to_sheet(wsA_data);
-    XLSX.utils.book_append_sheet(wb, wsA, `مغایرت در ${fileAName.substring(0, 25)}`);
+    XLSX.utils.book_append_sheet(wb, wsA, `مغایرت ${fileAName.substring(0, 10)}`);
     
     const wsB_data = results.unmatchedB.map(t => ({
       'ردیف': t.row,
@@ -54,7 +71,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
       'بستانکار': t.credit,
     }));
     const wsB = XLSX.utils.json_to_sheet(wsB_data);
-    XLSX.utils.book_append_sheet(wb, wsB, `مغایرت در ${fileBName.substring(0, 25)}`);
+    XLSX.utils.book_append_sheet(wb, wsB, `مغایرت ${fileBName.substring(0, 10)}`);
 
     XLSX.writeFile(wb, "صورت_مغایرت.xlsx");
   };

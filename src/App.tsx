@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { FileUpload } from './components/FileUpload';
 import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
@@ -10,6 +10,7 @@ import { suggestMatch } from './services/geminiService';
 import type { Transaction, ReconciliationResult, AISuggestion, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon } from './components/Icons';
 import { LoginScreen } from './components/LoginScreen';
+import { getMonthFromJalaliString, PERSIAN_MONTHS } from './utils/dateConverter';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
@@ -27,19 +28,45 @@ export default function App() {
   const [isAdvancedReconciling, setIsAdvancedReconciling] = useState<boolean>(false);
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
+  
+  // Month Filtering State
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+
+  // Calculate available months from loaded data using the raw string directly
+  const availableMonths = useMemo(() => {
+    const months = new Set<number>();
+    // Use getMonthFromJalaliString on the originalDate field
+    if (fileA) fileA.data.forEach(t => months.add(getMonthFromJalaliString(t.originalDate)));
+    if (fileB) fileB.data.forEach(t => months.add(getMonthFromJalaliString(t.originalDate)));
+    return Array.from(months).sort((a, b) => a - b).filter(m => m > 0 && m <= 12);
+  }, [fileA, fileB]);
+
+  // Reset selection when files change
+  useEffect(() => {
+    setSelectedMonth(null);
+  }, [fileA, fileB]);
 
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
-      setResults(null); // Clear previous results
-      // Simulate processing time for better UX
+      setResults(null); 
+
+      // Filter data based on selected month using raw string logic
+      const filterByMonth = (data: Transaction[]) => {
+        if (selectedMonth === null) return data;
+        return data.filter(t => getMonthFromJalaliString(t.originalDate) === selectedMonth);
+      };
+
+      const filteredDataA = filterByMonth(fileA.data);
+      const filteredDataB = filterByMonth(fileB.data);
+
       setTimeout(() => {
-        const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions, balances);
+        const reconciliationResults = reconcileTransactions(filteredDataA, filteredDataB, reconOptions, balances);
         setResults(reconciliationResults);
         setIsReconciling(false);
       }, 500);
     }
-  }, [fileA, fileB, reconOptions, balances]);
+  }, [fileA, fileB, reconOptions, balances, selectedMonth]);
 
   const handleAdvancedReconcile = useCallback(() => {
     if (!results) return;
@@ -72,6 +99,7 @@ export default function App() {
     setResults(null);
     setReconOptions(initialReconOptions);
     setBalances({});
+    setSelectedMonth(null);
   };
   
   const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
@@ -133,16 +161,49 @@ export default function App() {
             </>
           ) : (
             <div className="space-y-8">
-                <BalanceInput 
-                  balances={balances}
-                  onBalanceChange={setBalances}
-                  fileAName={fileA?.name || 'فایل اول'}
-                  fileBName={fileB?.name || 'فایل دوم'}
-                />
-                <ReconciliationOptions 
-                  options={reconOptions}
-                  onOptionsChange={setReconOptions}
-                />
+                
+                {/* Month Selection Bar */}
+                <div className="bg-slate-800 border border-slate-700 rounded-lg p-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-slate-300 font-semibold ml-2">فیلتر بر اساس ماه:</span>
+                        <button
+                            onClick={() => setSelectedMonth(null)}
+                            className={`px-3 py-1.5 rounded-md text-sm transition-all ${selectedMonth === null ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/30' : 'bg-slate-700 text-slate-400 hover:bg-slate-600 hover:text-slate-200'}`}
+                        >
+                            همه ماه‌ها
+                        </button>
+                        {availableMonths.map(m => (
+                            <button
+                                key={m}
+                                onClick={() => setSelectedMonth(m)}
+                                className={`px-3 py-1.5 rounded-md text-sm transition-all ${selectedMonth === m ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/30' : 'bg-slate-700 text-slate-400 hover:bg-slate-600 hover:text-slate-200'}`}
+                            >
+                                {PERSIAN_MONTHS[m - 1]}
+                            </button>
+                        ))}
+                        {availableMonths.length === 0 && (
+                             <span className="text-amber-500 text-xs">تراکنش دارای تاریخ شمسی معتبر یافت نشد.</span>
+                        )}
+                    </div>
+                </div>
+
+                <div className="flex flex-col lg:flex-row gap-6 items-start">
+                    <div className="w-full lg:w-2/3 space-y-6">
+                        <BalanceInput 
+                            balances={balances}
+                            onBalanceChange={setBalances}
+                            fileAName={fileA?.name || 'فایل اول'}
+                            fileBName={fileB?.name || 'فایل دوم'}
+                        />
+                    </div>
+                    <div className="w-full lg:w-1/3">
+                         <ReconciliationOptions 
+                            options={reconOptions}
+                            onOptionsChange={setReconOptions}
+                        />
+                    </div>
+                </div>
+
                 {(isReconciling) && (
                     <div className="text-center py-10">
                         <p className="text-lg text-cyan-400">در حال اجرای منطق مغایرت‌گیری...</p>
