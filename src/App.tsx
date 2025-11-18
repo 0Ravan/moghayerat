@@ -49,6 +49,8 @@ export default function App() {
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
+      // Keep previous results visible while loading or clear them? 
+      // Clearing them gives better feedback that something is happening.
       setResults(null); 
 
       // Filter data based on selected month using raw string logic
@@ -67,13 +69,6 @@ export default function App() {
       }, 500);
     }
   }, [fileA, fileB, reconOptions, balances, selectedMonth]);
-
-  // Auto-trigger reconcile when month changes (if files are loaded)
-  useEffect(() => {
-      if (fileA && fileB) {
-          handleReconcile();
-      }
-  }, [selectedMonth, handleReconcile]); // handleReconcile changes when fileA/fileB/options change, which is fine
 
   const handleAdvancedReconcile = useCallback(() => {
     if (!results) return;
@@ -135,13 +130,13 @@ export default function App() {
                     بارگذاری مجدد فایل‌ها
                 </button>
             )}
-            {filesLoaded && !results && (
+            {filesLoaded && (
                 <button
                 onClick={handleReconcile}
                 disabled={!canReconcile}
                 className="px-6 py-2 bg-cyan-600 text-white rounded-md disabled:bg-slate-600 disabled:cursor-not-allowed hover:bg-cyan-700 transition-all duration-200 font-semibold"
                 >
-                {isReconciling ? 'در حال پردازش...' : 'اجرای مغایرت‌گیری'}
+                {isReconciling ? 'در حال پردازش...' : (results ? 'بروزرسانی نتایج' : 'اجرای مغایرت‌گیری')}
                 </button>
             )}
           </div>
