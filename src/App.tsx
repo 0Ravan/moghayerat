@@ -68,6 +68,13 @@ export default function App() {
     }
   }, [fileA, fileB, reconOptions, balances, selectedMonth]);
 
+  // Auto-trigger reconcile when month changes (if files are loaded)
+  useEffect(() => {
+      if (fileA && fileB) {
+          handleReconcile();
+      }
+  }, [selectedMonth, handleReconcile]); // handleReconcile changes when fileA/fileB/options change, which is fine
+
   const handleAdvancedReconcile = useCallback(() => {
     if (!results) return;
 
@@ -187,22 +194,18 @@ export default function App() {
                     </div>
                 </div>
 
-                <div className="flex flex-col lg:flex-row gap-6 items-start">
-                    <div className="w-full lg:w-2/3 space-y-6">
-                        <BalanceInput 
-                            balances={balances}
-                            onBalanceChange={setBalances}
-                            fileAName={fileA?.name || 'فایل اول'}
-                            fileBName={fileB?.name || 'فایل دوم'}
-                        />
-                    </div>
-                    <div className="w-full lg:w-1/3">
-                         <ReconciliationOptions 
-                            options={reconOptions}
-                            onOptionsChange={setReconOptions}
-                        />
-                    </div>
-                </div>
+                {/* Options - Now Horizontal */}
+                <ReconciliationOptions 
+                    options={reconOptions}
+                    onOptionsChange={setReconOptions}
+                />
+
+                <BalanceInput 
+                    balances={balances}
+                    onBalanceChange={setBalances}
+                    fileAName={fileA?.name || 'فایل اول'}
+                    fileBName={fileB?.name || 'فایل دوم'}
+                />
 
                 {(isReconciling) && (
                     <div className="text-center py-10">
