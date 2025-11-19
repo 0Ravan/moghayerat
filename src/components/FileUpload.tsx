@@ -30,10 +30,6 @@ const processDate = (dateInput: string | number): { date: Date, raw: string } =>
         const excelEpoch = new Date(Date.UTC(1899, 11, 30));
         const jsDate = new Date(excelEpoch.getTime() + dateInput * 24 * 60 * 60 * 1000);
         
-        // Format raw string for display as YYYY/MM/DD based on the JS Date (Gregorian unfortunately, unless we convert back)
-        // But usually accounting excels in Iran use Text or Number (YYYYMMDD) for Jalali.
-        // If it is a serial date, it's likely Gregorian 2024...
-        // We will return the Gregorian Date.
         return { 
             date: jsDate, 
             raw: jsDate.toLocaleDateString('fa-IR') // Best effort display
@@ -71,6 +67,26 @@ const processDate = (dateInput: string | number): { date: Date, raw: string } =>
     return { date: new Date(), raw: rawStr };
 };
 
+// Helper to cleanly parse currency/amounts
+const parseAmount = (value: any): number => {
+    if (value === undefined || value === null || value === '') return 0;
+    if (typeof value === 'number') return value;
+    
+    let str = String(value).trim();
+    // Remove Persian/Arabic commas and spaces
+    str = str.replace(/[,٬\s]/g, '');
+    // Convert Persian digits
+    str = str.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
+    str = str.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
+    
+    // Handle parentheses for negative numbers e.g. (1000) -> -1000
+    if (str.startsWith('(') && str.endsWith(')')) {
+        str = '-' + str.slice(1, -1);
+    }
+
+    const num = parseFloat(str);
+    return isNaN(num) ? 0 : num;
+}
 
 export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed, fileData }) => {
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +141,25 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       }
 
       const transactions: Transaction[] = json.map((row, index) => {
-        const debit = parseFloat(row[headerMapping.debit!] || 0);
-        const credit = parseFloat(row[headerMapping.credit!] || 0);
-        const rawDateInput = row[headerMapping.date!];
+        const debit = parseAmount(row[headerMapping.debit!]);
+        const credit = parseAmount(row[headerMapping.credit!]);
         
+        // Ensure debit/credit are strictly non-negative for logic, or handle negative input
+        // In accounting exports, sometimes a refund in debit is -1000. 
+        // We will separate them: if debit < 0, it becomes positive credit, etc.
+        let finalDebit = debit;
+        let finalCredit = credit;
+
+        if (finalDebit < 0) {
+            finalCredit += Math.abs(finalDebit);
+            finalDebit = 0;
+        }
+        if (finalCredit < 0) {
+            finalDebit += Math.abs(finalCredit);
+            finalCredit = 0;
+        }
+
+        const rawDateInput = row[headerMapping.date!];
         const { date, raw } = processDate(rawDateInput);
 
         const description = row[headerMapping.description!] ? String(row[headerMapping.description!]) : '';
@@ -139,8 +170,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
           date: date,
           originalDate: raw, // Store exact input for display
           description,
-          debit,
-          credit,
+          debit: finalDebit,
+          credit: finalCredit,
           type: headerMapping.type ? String(row[headerMapping.type!]) : undefined,
           tracking,
           row: index + 2,
