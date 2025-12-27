@@ -4,6 +4,7 @@ export interface Transaction {
   type?: string;
   date: Date; // Normalized Gregorian date for sorting/calculations
   originalDate: string; // Raw string from Excel for display
+  monthIndex?: number; // 1-12 for Persian months, 0 if unknown
   description: string;
   debit: number;
   credit: number;

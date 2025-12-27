@@ -1,9 +1,10 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import type { ReconciliationResult, Transaction, AISuggestion } from '../types';
 import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { Spinner } from './Spinner';
+import { PERSIAN_MONTHS } from '../utils/dateConverter';
 
 // SheetJS is loaded from CDN. Using window to access it safely.
 declare global {
@@ -26,6 +27,9 @@ interface ResultsDisplayProps {
 export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileAName, fileBName, getAiSuggestion, onAdvancedReconcile, isAdvancedReconciling }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  
+  // 'all' means all months. Numbers 1-12 represent Persian months.
+  const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
 
   const getTabClass = (tabName: Tab) => 
     `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 ${
@@ -34,6 +38,50 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
         : 'text-slate-400 hover:bg-slate-800'
     }`;
 
+  // 1. Get the dataset for the current tab
+  const currentTabTransactions = useMemo(() => {
+      if (activeTab === 'unmatchedA') return results.unmatchedA;
+      if (activeTab === 'unmatchedB') return results.unmatchedB;
+      // For matched, we can look at the 'a' side transaction to determine the month
+      if (activeTab === 'matched') {
+          return results.matched.flatMap(m => m.type === 'one-to-one' ? [m.a] : m.a);
+      }
+      return [];
+  }, [activeTab, results]);
+
+  // 2. Extract available months from the current view's transactions
+  const availableMonths = useMemo(() => {
+    const months = new Set<number>();
+    currentTabTransactions.forEach(t => {
+        // monthIndex should be populated during FileUpload (1-12)
+        if (t.monthIndex && t.monthIndex >= 1 && t.monthIndex <= 12) {
+            months.add(t.monthIndex);
+        }
+    });
+    return Array.from(months).sort((a, b) => a - b);
+  }, [currentTabTransactions]);
+
+  // Reset month selection if the current selection is no longer valid for this tab
+  useEffect(() => {
+      if (selectedMonth !== 'all' && !availableMonths.includes(selectedMonth)) {
+          setSelectedMonth('all');
+      }
+  }, [activeTab, availableMonths]);
+
+  // 3. Filter the data based on selection
+  const filterByMonth = (data: Transaction[]) => {
+      if (selectedMonth === 'all') return data;
+      return data.filter(t => t.monthIndex === selectedMonth);
+  };
+  
+  const filterMatchedByMonth = (matches: any[]) => {
+      if (selectedMonth === 'all') return matches;
+      return matches.filter(m => {
+          const t = m.type === 'one-to-one' ? m.a : m.a[0];
+          return t.monthIndex === selectedMonth;
+      });
+  };
+
   const handleExportToExcel = () => {
     const XLSX = window.XLSX;
     if (!XLSX) {
@@ -41,37 +89,30 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
         return;
     }
 
-    const formatDateForExcel = (date: Date) => {
-        try {
-             return new Date(date).toLocaleDateString('fa-IR-u-nu-latn');
-        } catch (e) {
-            return '';
-        }
-    };
-
     const wb = XLSX.utils.book_new();
 
-    const wsA_data = results.unmatchedA.map(t => ({
+    const wsA_data = filterByMonth(results.unmatchedA).map(t => ({
       'ردیف': t.row,
       'ردگیری': t.tracking || '',
-      'تاریخ': formatDateForExcel(t.date),
+      'تاریخ': t.originalDate,
       'شرح': t.description,
       'بدهکار': t.debit,
       'بستانکار': t.credit,
     }));
-    const wsA = XLSX.utils.json_to_sheet(wsA_data);
-    XLSX.utils.book_append_sheet(wb, wsA, `مغایرت ${fileAName.substring(0, 10)}`);
     
-    const wsB_data = results.unmatchedB.map(t => ({
+    const wsA = XLSX.utils.json_to_sheet(wsA_data);
+    XLSX.utils.book_append_sheet(wb, wsA, "مغایرت فایل اول");
+    
+    const wsB_data = filterByMonth(results.unmatchedB).map(t => ({
       'ردیف': t.row,
       'ردگیری': t.tracking || '',
-      'تاریخ': formatDateForExcel(t.date),
+      'تاریخ': t.originalDate,
       'شرح': t.description,
       'بدهکار': t.debit,
       'بستانکار': t.credit,
     }));
     const wsB = XLSX.utils.json_to_sheet(wsB_data);
-    XLSX.utils.book_append_sheet(wb, wsB, `مغایرت ${fileBName.substring(0, 10)}`);
+    XLSX.utils.book_append_sheet(wb, wsB, "مغایرت فایل دوم");
 
     XLSX.writeFile(wb, "صورت_مغایرت.xlsx");
   };
@@ -80,7 +121,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
     <>
       <div className="bg-slate-800 rounded-lg p-1 sm:p-2">
         <div className="flex flex-wrap border-b border-slate-700 mb-4 justify-between items-center">
-            {/* Tabs */}
+            {/* Main Tabs */}
             <div className="flex">
                 <button className={getTabClass('unmatchedA')} onClick={() => setActiveTab('unmatchedA')}>
                 مغایرت در {fileAName} ({results.unmatchedA.length})
@@ -116,32 +157,65 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
                 </button>
             </div>
         </div>
-
+        
+        {/* --- MONTHLY TABS --- */}
+        {availableMonths.length > 0 && (
+            <div className="mx-4 mb-4 border-b border-slate-700">
+                <ul className="flex flex-wrap -mb-px text-sm font-medium text-center text-slate-400">
+                    <li className="mr-2">
+                        <button 
+                            onClick={() => setSelectedMonth('all')}
+                            className={`inline-block p-2 rounded-t-lg border-b-2 ${
+                                selectedMonth === 'all' 
+                                ? 'text-cyan-400 border-cyan-400 active' 
+                                : 'border-transparent hover:text-slate-200 hover:border-slate-600'
+                            }`}
+                        >
+                            کل دوره
+                        </button>
+                    </li>
+                    {availableMonths.map(m => (
+                        <li key={m} className="mr-2">
+                            <button
+                                onClick={() => setSelectedMonth(m)}
+                                className={`inline-block p-2 rounded-t-lg border-b-2 ${
+                                    selectedMonth === m 
+                                    ? 'text-cyan-400 border-cyan-400 active' 
+                                    : 'border-transparent hover:text-slate-200 hover:border-slate-600'
+                                }`}
+                            >
+                                {PERSIAN_MONTHS[m - 1]}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        )}
 
         <div className="p-2 sm:p-4">
           {activeTab === 'matched' && (
             <TransactionTable 
-              matchedData={results.matched}
+              matchedData={filterMatchedByMonth(results.matched)}
               fileAName={fileAName}
               fileBName={fileBName}
             />
           )}
           {activeTab === 'unmatchedA' && (
             <TransactionTable
-              unmatchedData={results.unmatchedA}
+              unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
               getAiSuggestion={getAiSuggestion}
               isUnmatched
-              tableName={`اقلام باز در دفاتر: ${fileAName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
             />
           )}
           {activeTab === 'unmatchedB' && (
             <TransactionTable
-              unmatchedData={results.unmatchedB}
+              unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
               getAiSuggestion={getAiSuggestion}
               isUnmatched
-              tableName={`اقلام باز در دفاتر: ${fileBName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
             />
           )}
         </div>

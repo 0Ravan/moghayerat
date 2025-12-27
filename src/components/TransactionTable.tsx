@@ -17,15 +17,11 @@ interface TransactionTableProps {
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
 
-// We now prefer the original date string from the file
-const DisplayDate: React.FC<{ transaction: Transaction }> = ({ transaction }) => {
-    return <span>{transaction.originalDate || '---'}</span>;
-};
-
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
         {showTracking && <td className="p-2 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        <td className="p-2 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={transaction} /></td>
+        {/* Use originalDate (the formatted Persian string) for display */}
+        <td className="p-2 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
         <td className="p-2 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-2 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
         <td className="p-2 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
@@ -129,7 +125,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         <tr className={rowClass}>
           <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={transaction} /></td>
+          <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
           <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
@@ -167,13 +163,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       return (
         <tr key={rowId} className={index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.a.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={match.a} /></td>
+          <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{match.a.originalDate}</td>
           <td className="p-3 text-sm text-slate-200">{match.a.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
           <td className="w-px bg-slate-600"></td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.b.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300" dir="ltr"><DisplayDate transaction={match.b} /></td>
+          <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{match.b.originalDate}</td>
           <td className="p-3 text-sm text-slate-200">{match.b.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
@@ -234,38 +230,38 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
   return (
     <div className="overflow-x-auto">
-      {tableName && <h3 className="text-lg font-semibold mb-4">{tableName}</h3>}
-      <table className="w-full text-right table-fixed">
-        <thead className="bg-slate-700/50">
+      {tableName && <h3 className="text-lg font-semibold mb-4 text-cyan-400 border-b border-cyan-900 pb-2">{tableName}</h3>}
+      <table className="w-full text-right table-fixed border-collapse">
+        <thead className="bg-slate-700 text-slate-200">
           {isUnmatched ? (
             <tr>
-              <th className="p-3 text-sm font-semibold text-slate-300 w-16">ردیف</th>
-              {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
-              <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
-              <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
-              <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
-              <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
-              <th className="p-3 text-sm font-semibold text-slate-300 text-center w-16">AI</th>
+              <th className="p-3 text-sm font-semibold w-16">ردیف</th>
+              {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
+              <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
+              <th className="p-3 text-sm font-semibold">شرح</th>
+              <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
+              <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
+              <th className="p-3 text-sm font-semibold text-center w-16">AI</th>
             </tr>
           ) : (
             <>
               <tr>
-                <th colSpan={colCountA} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileAName}</th>
+                <th colSpan={colCountA} className="p-3 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800">{fileAName}</th>
                 <th className="w-px bg-slate-900 border-b border-slate-600"></th>
-                <th colSpan={colCountB} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileBName}</th>
+                <th colSpan={colCountB} className="p-3 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800">{fileBName}</th>
               </tr>
               <tr>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
-                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
+                <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
+                <th className="p-3 text-sm font-semibold">شرح</th>
+                <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
+                <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
                 <th className="w-px bg-slate-900"></th>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
-                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
+                <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
+                <th className="p-3 text-sm font-semibold">شرح</th>
+                <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
+                <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
               </tr>
             </>
           )}
@@ -276,7 +272,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         </tbody>
       </table>
       {((isUnmatched && unmatchedData?.length === 0) || (!isUnmatched && matchedData?.length === 0)) && (
-        <div className="text-center py-8 text-slate-500">
+        <div className="text-center py-8 text-slate-500 bg-slate-800/20">
           <p>هیچ موردی برای نمایش وجود ندارد.</p>
         </div>
       )}

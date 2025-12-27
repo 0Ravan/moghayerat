@@ -2,7 +2,7 @@
 import React, { useState, useCallback } from 'react';
 import type { Transaction } from '../types';
 import { UploadIcon, CheckCircleIcon } from './Icons';
-import { convertJalaliToGregorian } from '../utils/dateConverter';
+import { parseFlexibleDate } from '../utils/dateConverter';
 
 // SheetJS is loaded from CDN
 declare var XLSX: any;
@@ -13,59 +13,6 @@ interface FileUploadProps {
   onFileParsed: (name: string, data: Transaction[]) => void;
   fileData: { name: string; data: Transaction[] } | null;
 }
-
-// Helper to parse Jalali dates into a usable Date object for logic
-// Returns { date: Date, raw: string }
-const processDate = (dateInput: string | number): { date: Date, raw: string } => {
-    const createUtcDate = (y: number, m: number, d: number) => {
-        // Create date at NOON UTC to avoid timezone shifts
-        return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-    };
-
-    let rawStr = dateInput ? dateInput.toString().trim() : '';
-    
-    // Case 1: Excel Serial Date (Number like 45000)
-    // If input is a number and clearly not a Jalali YYYYMMDD (e.g. < 13000000)
-    if (typeof dateInput === 'number' && dateInput < 100000) {
-        const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-        const jsDate = new Date(excelEpoch.getTime() + dateInput * 24 * 60 * 60 * 1000);
-        
-        return { 
-            date: jsDate, 
-            raw: jsDate.toLocaleDateString('fa-IR') // Best effort display
-        };
-    }
-
-    // Convert Persian digits to English
-    const normalizedStr = rawStr.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
-    
-    // Regex to find Jalali YYYY/MM/DD or YYYYMMDD
-    // Looks for 4 digits (1300-1499), optionally separator, 1-2 digits, optionally separator, 1-2 digits
-    const match = normalizedStr.match(/(1[34]\d{2})[\/\-\.]?(\d{1,2})[\/\-\.]?(\d{1,2})/);
-
-    if (match) {
-        const y = parseInt(match[1], 10);
-        const m = parseInt(match[2], 10);
-        const d = parseInt(match[3], 10);
-
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-            const { gy, gm, gd } = convertJalaliToGregorian(y, m, d);
-            return {
-                date: createUtcDate(gy, gm, gd),
-                raw: rawStr // Keep original string for display
-            };
-        }
-    }
-
-    // Fallback: Try standard Date parse
-    const fallbackDate = new Date(normalizedStr);
-    if (!isNaN(fallbackDate.getTime())) {
-        return { date: fallbackDate, raw: rawStr };
-    }
-
-    // Final Failure
-    return { date: new Date(), raw: rawStr };
-};
 
 // Helper to cleanly parse currency/amounts
 const parseAmount = (value: any): number => {
@@ -101,32 +48,75 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
 
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data);
+      // Use 'read' with basic options. 'type: array' handles both xlsx and xls (BIFF8)
+      // Note: For very old XLS files, browser support might vary, but SheetJS 'read' is generally robust.
+      const workbook = XLSX.read(data, { type: 'array' });
+      
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       
-      // Use raw: true to get the actual cell values, not formatted text if possible, 
-      // but for dates, sometimes formatted text is better if excel stored it as string.
-      const json: any[] = XLSX.utils.sheet_to_json(worksheet, { raw: true });
+      // Convert to array of arrays to find header row dynamically
+      // We assume headers are somewhere in the first 20 rows
+      const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
 
-      if (json.length === 0) {
-        throw new Error("فایل اکسل خالی است یا هیچ داده‌ای در شیت اول یافت نشد.");
+      if (rawData.length === 0) {
+        throw new Error("فایل اکسل خالی است.");
       }
 
-      // --- Robust Header Detection ---
+      // --- Smart Header Detection ---
+      const columnMap: { [key: string]: string[] } = {
+          date: ['تاریخ', 'date', 'زمان', 'تاریخ سند', 'تاریخ صدور', 'date_formatted', 'tarikh'],
+          description: ['شرح', 'description', 'babat', 'tozih', 'توضیحات', 'شرح سند', 'desc', 'sharh'],
+          debit: ['بدهکار', 'debit', 'bed', 'bedehkar', 'برداشت'],
+          credit: ['بستانکار', 'credit', 'bes', 'bestankar', 'واریز'],
+          type: ['نوع', 'type'],
+          tracking: ['ردگیری', 'tracking', 'trace', 'کد رهگیری', 'کد ردگیری', 'شماره سند', 'سند', 'referencenumber', 'شماره پیگیری']
+      };
+
+      let headerRowIndex = -1;
+      let bestMatchCount = 0;
+
+      // Scan first 20 rows
+      for (let i = 0; i < Math.min(rawData.length, 20); i++) {
+          const row = rawData[i] as any[];
+          if (!row || row.length === 0) continue;
+
+          let matchCount = 0;
+          const rowStr = row.map(cell => String(cell).toLowerCase().trim());
+          
+          for (const key in columnMap) {
+              const keywords = columnMap[key];
+              if (rowStr.some(cell => keywords.some(k => cell.includes(k.toLowerCase())))) {
+                  matchCount++;
+              }
+          }
+
+          // Loosened criteria: Just finding 'date' or ('debit'/'credit') is a strong signal
+          const hasDate = rowStr.some(cell => columnMap.date.some(k => cell.includes(k.toLowerCase())));
+          const hasMoney = rowStr.some(cell => 
+            [...columnMap.debit, ...columnMap.credit].some(k => cell.includes(k.toLowerCase()))
+          );
+
+          if ((hasDate || hasMoney) && matchCount >= bestMatchCount && matchCount > 0) {
+              bestMatchCount = matchCount;
+              headerRowIndex = i;
+          }
+      }
+
+      if (headerRowIndex === -1) {
+          throw new Error("سطر عنوان پیدا نشد. لطفاً مطمئن شوید فایل شامل ستون 'تاریخ' و مبالغ است.");
+      }
+
+      // Re-parse with correct range
+      const range = XLSX.utils.decode_range(worksheet['!ref']);
+      range.s.r = headerRowIndex; // Start from header row
+      const json: any[] = XLSX.utils.sheet_to_json(worksheet, { range: range, raw: true, defval: '' });
+
+      // --- Header Mapping ---
       const normalizeHeader = (h: string) => h.toString().trim().toLowerCase();
       const originalHeaders = Object.keys(json[0]);
       const normalizedHeaders = originalHeaders.map(normalizeHeader);
 
-      const columnMap: { [key: string]: string[] } = {
-          date: ['تاریخ', 'date', 'زمان', 'تاریخ سند'],
-          description: ['شرح', 'description', 'babat', 'tozih', 'توضیحات'],
-          debit: ['بدهکار', 'debit', 'bed'],
-          credit: ['بستانکار', 'credit', 'bes'],
-          type: ['نوع', 'type'],
-          tracking: ['ردگیری', 'tracking', 'trace', 'کد رهگیری', 'کد ردگیری', 'شماره سند', 'سند', 'referencenumber']
-      };
-      
       const headerMapping: { [key: string]: string | undefined } = {};
       for (const colType in columnMap) {
           const possibleNames = columnMap[colType].map(name => name.toLowerCase());
@@ -136,31 +126,24 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
           }
       }
       
-      if (!headerMapping.date || !headerMapping.description || (!headerMapping.debit && !headerMapping.credit)) {
-          throw new Error(`ستون‌های ضروری یافت نشد. لطفاً مطمئن شوید فایل شما شامل ستون‌های "تاریخ"، "شرح"، و "بدهکار" یا "بستانکار" می‌باشد.`);
+      if (!headerMapping.date || (!headerMapping.debit && !headerMapping.credit)) {
+          throw new Error(`ستون‌های ضروری یافت نشد. (شناسایی شده: ${Object.keys(headerMapping).join(', ')})`);
       }
 
       const transactions: Transaction[] = json.map((row, index) => {
         const debit = parseAmount(row[headerMapping.debit!]);
         const credit = parseAmount(row[headerMapping.credit!]);
         
-        // Ensure debit/credit are strictly non-negative for logic, or handle negative input
-        // In accounting exports, sometimes a refund in debit is -1000. 
-        // We will separate them: if debit < 0, it becomes positive credit, etc.
         let finalDebit = debit;
         let finalCredit = credit;
 
-        if (finalDebit < 0) {
-            finalCredit += Math.abs(finalDebit);
-            finalDebit = 0;
-        }
-        if (finalCredit < 0) {
-            finalDebit += Math.abs(finalCredit);
-            finalCredit = 0;
-        }
+        // Fix negative numbers
+        if (finalDebit < 0) { finalCredit += Math.abs(finalDebit); finalDebit = 0; }
+        if (finalCredit < 0) { finalDebit += Math.abs(finalCredit); finalCredit = 0; }
 
         const rawDateInput = row[headerMapping.date!];
-        const { date, raw } = processDate(rawDateInput);
+        // Use new flexible parser
+        const { date, formatted, month } = parseFlexibleDate(rawDateInput);
 
         const description = row[headerMapping.description!] ? String(row[headerMapping.description!]) : '';
         const tracking = headerMapping.tracking ? String(row[headerMapping.tracking!] || '') : undefined;
@@ -168,18 +151,20 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
         return {
           id: `r${index}-${Date.now()}-${Math.random()}`,
           date: date,
-          originalDate: raw, // Store exact input for display
+          originalDate: formatted, // Store the nice Persian string
+          monthIndex: month, // Store month index (1-12) for filtering
           description,
           debit: finalDebit,
           credit: finalCredit,
           type: headerMapping.type ? String(row[headerMapping.type!]) : undefined,
           tracking,
-          row: index + 2,
+          row: index + headerRowIndex + 2,
         };
-      });
+      }).filter(t => t.debit > 0 || t.credit > 0);
 
       onFileParsed(file.name, transactions);
     } catch (err: any) {
+      console.error(err);
       setError(`خطا در پردازش فایل: ${err.message}`);
     } finally {
       setIsProcessing(false);
@@ -200,10 +185,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
           <label htmlFor={id} className="cursor-pointer">
             <UploadIcon className="w-12 h-12 text-slate-500 mx-auto mb-2" />
             <p className="text-slate-400">فایل اکسل خود را بکشید و رها کنید یا <span className="font-bold text-cyan-400">اینجا کلیک کنید</span></p>
-            <p className="text-xs text-slate-500 mt-1">فرمت‌های مجاز: .xlsx, .xls, .csv</p>
+            <p className="text-xs text-slate-500 mt-1">پشتیبانی از فرمت‌های XLS, XLSX, CSV</p>
             <input type="file" id={id} className="hidden" onChange={handleFileChange} accept=".xlsx, .xls, .csv" disabled={isProcessing} />
           </label>
-          {isProcessing && <p className="mt-4 text-cyan-400">در حال پردازش فایل...</p>}
+          {isProcessing && <p className="mt-4 text-cyan-400">در حال آنالیز ساختار فایل...</p>}
           {error && <p className="mt-4 text-red-400 text-sm">{error}</p>}
         </div>
       )}

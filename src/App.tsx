@@ -10,7 +10,6 @@ import { suggestMatch } from './services/geminiService';
 import type { Transaction, ReconciliationResult, AISuggestion, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon } from './components/Icons';
 import { LoginScreen } from './components/LoginScreen';
-import { getMonthFromJalaliString, PERSIAN_MONTHS } from './utils/dateConverter';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
@@ -29,46 +28,19 @@ export default function App() {
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
   
-  // Month Filtering State
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
-
-  // Calculate available months from loaded data using the raw string directly
-  const availableMonths = useMemo(() => {
-    const months = new Set<number>();
-    // Use getMonthFromJalaliString on the originalDate field
-    if (fileA) fileA.data.forEach(t => months.add(getMonthFromJalaliString(t.originalDate)));
-    if (fileB) fileB.data.forEach(t => months.add(getMonthFromJalaliString(t.originalDate)));
-    return Array.from(months).sort((a, b) => a - b).filter(m => m > 0 && m <= 12);
-  }, [fileA, fileB]);
-
-  // Reset selection when files change
-  useEffect(() => {
-    setSelectedMonth(null);
-  }, [fileA, fileB]);
-
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
-      // Keep previous results visible while loading or clear them? 
-      // Clearing them gives better feedback that something is happening.
       setResults(null); 
 
-      // Filter data based on selected month using raw string logic
-      const filterByMonth = (data: Transaction[]) => {
-        if (selectedMonth === null) return data;
-        return data.filter(t => getMonthFromJalaliString(t.originalDate) === selectedMonth);
-      };
-
-      const filteredDataA = filterByMonth(fileA.data);
-      const filteredDataB = filterByMonth(fileB.data);
-
       setTimeout(() => {
-        const reconciliationResults = reconcileTransactions(filteredDataA, filteredDataB, reconOptions, balances);
+        // Reconcile ALL data. Filtering happens in the View (ResultsDisplay)
+        const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions, balances);
         setResults(reconciliationResults);
         setIsReconciling(false);
       }, 500);
     }
-  }, [fileA, fileB, reconOptions, balances, selectedMonth]);
+  }, [fileA, fileB, reconOptions, balances]);
 
   const handleAdvancedReconcile = useCallback(() => {
     if (!results) return;
@@ -101,7 +73,6 @@ export default function App() {
     setResults(null);
     setReconOptions(initialReconOptions);
     setBalances({});
-    setSelectedMonth(null);
   };
   
   const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
@@ -164,32 +135,7 @@ export default function App() {
           ) : (
             <div className="space-y-8">
                 
-                {/* Month Selection Bar */}
-                <div className="bg-slate-800 border border-slate-700 rounded-lg p-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-slate-300 font-semibold ml-2">فیلتر بر اساس ماه:</span>
-                        <button
-                            onClick={() => setSelectedMonth(null)}
-                            className={`px-3 py-1.5 rounded-md text-sm transition-all ${selectedMonth === null ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/30' : 'bg-slate-700 text-slate-400 hover:bg-slate-600 hover:text-slate-200'}`}
-                        >
-                            همه ماه‌ها
-                        </button>
-                        {availableMonths.map(m => (
-                            <button
-                                key={m}
-                                onClick={() => setSelectedMonth(m)}
-                                className={`px-3 py-1.5 rounded-md text-sm transition-all ${selectedMonth === m ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/30' : 'bg-slate-700 text-slate-400 hover:bg-slate-600 hover:text-slate-200'}`}
-                            >
-                                {PERSIAN_MONTHS[m - 1]}
-                            </button>
-                        ))}
-                        {availableMonths.length === 0 && (
-                             <span className="text-amber-500 text-xs">تراکنش دارای تاریخ شمسی معتبر یافت نشد.</span>
-                        )}
-                    </div>
-                </div>
-
-                {/* Options - Now Horizontal */}
+                {/* Options */}
                 <ReconciliationOptions 
                     options={reconOptions}
                     onOptionsChange={setReconOptions}
