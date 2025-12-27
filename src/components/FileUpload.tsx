@@ -14,19 +14,15 @@ interface FileUploadProps {
   fileData: { name: string; data: Transaction[] } | null;
 }
 
-// Helper to cleanly parse currency/amounts
 const parseAmount = (value: any): number => {
     if (value === undefined || value === null || value === '') return 0;
     if (typeof value === 'number') return value;
     
     let str = String(value).trim();
-    // Remove Persian/Arabic commas and spaces
     str = str.replace(/[,٬\s]/g, '');
-    // Convert Persian digits
     str = str.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
     str = str.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
     
-    // Handle parentheses for negative numbers e.g. (1000) -> -1000
     if (str.startsWith('(') && str.endsWith(')')) {
         str = '-' + str.slice(1, -1);
     }
@@ -48,24 +44,18 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
 
     try {
       const data = await file.arrayBuffer();
-      // Use 'read' with basic options. 'type: array' handles both xlsx and xls (BIFF8)
-      // Note: For very old XLS files, browser support might vary, but SheetJS 'read' is generally robust.
+      // 'type: array' is critical for robust browser support of binary XLS files
       const workbook = XLSX.read(data, { type: 'array' });
       
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       
-      // Convert to array of arrays to find header row dynamically
-      // We assume headers are somewhere in the first 20 rows
       const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
 
-      if (rawData.length === 0) {
-        throw new Error("فایل اکسل خالی است.");
-      }
+      if (rawData.length === 0) throw new Error("فایل اکسل خالی است.");
 
-      // --- Smart Header Detection ---
       const columnMap: { [key: string]: string[] } = {
-          date: ['تاریخ', 'date', 'زمان', 'تاریخ سند', 'تاریخ صدور', 'date_formatted', 'tarikh'],
+          date: ['تاریخ', 'date', 'زمان', 'تاریخ سند', 'تاریخ صدور', 'tarikh'],
           description: ['شرح', 'description', 'babat', 'tozih', 'توضیحات', 'شرح سند', 'desc', 'sharh'],
           debit: ['بدهکار', 'debit', 'bed', 'bedehkar', 'برداشت'],
           credit: ['بستانکار', 'credit', 'bes', 'bestankar', 'واریز'],
@@ -76,43 +66,33 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       let headerRowIndex = -1;
       let bestMatchCount = 0;
 
-      // Scan first 20 rows
-      for (let i = 0; i < Math.min(rawData.length, 20); i++) {
+      for (let i = 0; i < Math.min(rawData.length, 25); i++) {
           const row = rawData[i] as any[];
           if (!row || row.length === 0) continue;
-
+          
           let matchCount = 0;
           const rowStr = row.map(cell => String(cell).toLowerCase().trim());
           
           for (const key in columnMap) {
-              const keywords = columnMap[key];
-              if (rowStr.some(cell => keywords.some(k => cell.includes(k.toLowerCase())))) {
+              if (rowStr.some(cell => columnMap[key].some(k => cell.includes(k.toLowerCase())))) {
                   matchCount++;
               }
           }
 
-          // Loosened criteria: Just finding 'date' or ('debit'/'credit') is a strong signal
-          const hasDate = rowStr.some(cell => columnMap.date.some(k => cell.includes(k.toLowerCase())));
-          const hasMoney = rowStr.some(cell => 
-            [...columnMap.debit, ...columnMap.credit].some(k => cell.includes(k.toLowerCase()))
-          );
-
-          if ((hasDate || hasMoney) && matchCount >= bestMatchCount && matchCount > 0) {
+          if (matchCount > bestMatchCount && matchCount >= 2) {
               bestMatchCount = matchCount;
               headerRowIndex = i;
           }
       }
 
       if (headerRowIndex === -1) {
-          throw new Error("سطر عنوان پیدا نشد. لطفاً مطمئن شوید فایل شامل ستون 'تاریخ' و مبالغ است.");
+          throw new Error("سطر عنوان پیدا نشد. فایل باید شامل ستون 'تاریخ' و مبالغ باشد.");
       }
 
-      // Re-parse with correct range
       const range = XLSX.utils.decode_range(worksheet['!ref']);
-      range.s.r = headerRowIndex; // Start from header row
+      range.s.r = headerRowIndex;
       const json: any[] = XLSX.utils.sheet_to_json(worksheet, { range: range, raw: true, defval: '' });
 
-      // --- Header Mapping ---
       const normalizeHeader = (h: string) => h.toString().trim().toLowerCase();
       const originalHeaders = Object.keys(json[0]);
       const normalizedHeaders = originalHeaders.map(normalizeHeader);
@@ -127,7 +107,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       }
       
       if (!headerMapping.date || (!headerMapping.debit && !headerMapping.credit)) {
-          throw new Error(`ستون‌های ضروری یافت نشد. (شناسایی شده: ${Object.keys(headerMapping).join(', ')})`);
+          throw new Error(`ستون‌های تاریخ یا مبلغ یافت نشد.`);
       }
 
       const transactions: Transaction[] = json.map((row, index) => {
@@ -137,12 +117,12 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
         let finalDebit = debit;
         let finalCredit = credit;
 
-        // Fix negative numbers
         if (finalDebit < 0) { finalCredit += Math.abs(finalDebit); finalDebit = 0; }
         if (finalCredit < 0) { finalDebit += Math.abs(finalCredit); finalCredit = 0; }
 
         const rawDateInput = row[headerMapping.date!];
-        // Use new flexible parser
+        
+        // Use the new strict parser
         const { date, formatted, month } = parseFlexibleDate(rawDateInput);
 
         const description = row[headerMapping.description!] ? String(row[headerMapping.description!]) : '';
@@ -151,8 +131,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
         return {
           id: `r${index}-${Date.now()}-${Math.random()}`,
           date: date,
-          originalDate: formatted, // Store the nice Persian string
-          monthIndex: month, // Store month index (1-12) for filtering
+          originalDate: formatted, // Contains the clean "1404/01/01" string
+          monthIndex: month,       // Contains 1, 2, ... 12
           description,
           debit: finalDebit,
           credit: finalCredit,
@@ -165,30 +145,29 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
       onFileParsed(file.name, transactions);
     } catch (err: any) {
       console.error(err);
-      setError(`خطا در پردازش فایل: ${err.message}`);
+      setError(`خطا: ${err.message}`);
     } finally {
       setIsProcessing(false);
     }
   }, [onFileParsed]);
 
   return (
-    <div className="bg-slate-800 border-2 border-dashed border-slate-600 rounded-lg p-6 text-center transition-colors duration-300">
+    <div className="bg-slate-800 border-2 border-dashed border-slate-600 rounded-lg p-6 text-center">
       <h2 className="text-lg font-semibold text-slate-300 mb-4">{title}</h2>
       {fileData ? (
         <div className="flex flex-col items-center justify-center h-40">
           <CheckCircleIcon className="w-16 h-16 text-green-400 mb-2"/>
           <p className="font-semibold text-slate-100">{fileData.name}</p>
-          <p className="text-sm text-slate-400">{fileData.data.length} تراکنش یافت شد</p>
+          <p className="text-sm text-slate-400">{fileData.data.length} تراکنش</p>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center h-40">
           <label htmlFor={id} className="cursor-pointer">
             <UploadIcon className="w-12 h-12 text-slate-500 mx-auto mb-2" />
-            <p className="text-slate-400">فایل اکسل خود را بکشید و رها کنید یا <span className="font-bold text-cyan-400">اینجا کلیک کنید</span></p>
-            <p className="text-xs text-slate-500 mt-1">پشتیبانی از فرمت‌های XLS, XLSX, CSV</p>
+            <p className="text-slate-400">انتخاب فایل اکسل (<span className="text-cyan-400">XLS, XLSX</span>)</p>
             <input type="file" id={id} className="hidden" onChange={handleFileChange} accept=".xlsx, .xls, .csv" disabled={isProcessing} />
           </label>
-          {isProcessing && <p className="mt-4 text-cyan-400">در حال آنالیز ساختار فایل...</p>}
+          {isProcessing && <p className="mt-4 text-cyan-400">در حال پردازش...</p>}
           {error && <p className="mt-4 text-red-400 text-sm">{error}</p>}
         </div>
       )}

@@ -20,7 +20,7 @@ const currencyFormatter = new Intl.NumberFormat('fa-IR');
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
         {showTracking && <td className="p-2 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        {/* Use originalDate (the formatted Persian string) for display */}
+        {/* CRITICAL: Use originalDate which is now guaranteed to be formatted correctly (1404/01/01) */}
         <td className="p-2 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
         <td className="p-2 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-2 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>

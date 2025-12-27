@@ -69,114 +69,99 @@ export const PERSIAN_MONTHS = [
     'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
 ];
 
-// --- New Robust Parsing Logic ---
-
-// Returns a normalized { date: Date, raw: string, month: number }
-// Ideally converts everything to a Gregorian Date object for calculation
+/**
+ * Robust parsing for Persian dates.
+ * Handles:
+ * - 14040101 (Number or String)
+ * - 1404/01/01
+ * - 1404/1/1
+ * - 01/01/1404
+ * - Excel Serial Numbers
+ */
 export function parseFlexibleDate(input: string | number): { date: Date, formatted: string, month: number } {
-    let dateStr = String(input).trim();
+    let rawStr = String(input).trim();
     
-    // Normalize Persian digits to English
-    dateStr = dateStr.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
-    dateStr = dateStr.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
+    // 1. Normalize Persian Digits to English
+    rawStr = rawStr.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
+    rawStr = rawStr.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
+    // Remove potential RTL chars
+    rawStr = rawStr.replace(/[\u200B-\u200D\uFEFF]/g, '');
 
-    let year = 0, month = 0, day = 0;
+    let jy = 0, jm = 0, jd = 0;
 
-    // Helper to Create UTC Date (Noon)
-    const createDate = (y: number, m: number, d: number) => {
-        // Assume input is Jalali if year < 1800 (e.g. 1403)
-        if (y < 1800) {
-            const g = convertJalaliToGregorian(y, m, d);
-            return new Date(Date.UTC(g.gy, g.gm - 1, g.gd, 12, 0, 0));
-        } else {
-            // Gregorian
-            return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-        }
+    // Helper to format final string: 1403/01/05
+    const fmt = (y: number, m: number, d: number) => 
+        `${y}/${m.toString().padStart(2, '0')}/${d.toString().padStart(2, '0')}`;
+
+    // Helper to create JS Date (Noon UTC)
+    const toDate = (y: number, m: number, d: number) => {
+        const g = convertJalaliToGregorian(y, m, d);
+        return new Date(Date.UTC(g.gy, g.gm - 1, g.gd, 12, 0, 0));
     };
 
-    // Helper to format output as YYYY/MM/DD (Jalali)
-    const formatJalali = (y: number, m: number, d: number) => {
-        // If year is Gregorian (e.g. 2024), convert to display Jalali
-        if (y > 1800) {
-            const j = convertGregorianToJalali(y, m, d);
-            y = j.jy; m = j.jm; d = j.jd;
-        }
-        return `${y}/${m.toString().padStart(2, '0')}/${d.toString().padStart(2, '0')}`;
-    };
+    // --- STRATEGY 1: 8-Digit Integer (e.g. 14040101) ---
+    // Remove non-digits to check for pure numbers first
+    const digitsOnly = rawStr.replace(/\D/g, '');
+    
+    if (digitsOnly.length === 8) {
+        // Assume YYYYMMDD first (Most common in Iran systems)
+        const y = parseInt(digitsOnly.substring(0, 4));
+        const m = parseInt(digitsOnly.substring(4, 6));
+        const d = parseInt(digitsOnly.substring(6, 8));
 
-    // Case 1: 8 Digits (e.g., 14030101 or 01011403)
-    const match8Digit = dateStr.match(/^(\d{8})$/);
-    if (match8Digit) {
-        const val = match8Digit[1];
-        // Try YYYYMMDD (14030101)
-        const y1 = parseInt(val.substring(0, 4));
-        if (y1 >= 1300 && y1 <= 1500) {
-            year = y1;
-            month = parseInt(val.substring(4, 6));
-            day = parseInt(val.substring(6, 8));
-        } 
-        // Try DDMMYYYY (01011403) - rare but possible
-        else {
-            const y2 = parseInt(val.substring(4, 8));
-            if (y2 >= 1300 && y2 <= 1500) {
-                year = y2;
-                month = parseInt(val.substring(2, 4));
-                day = parseInt(val.substring(0, 2));
-            }
+        if (y >= 1300 && y <= 1500 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            return { date: toDate(y, m, d), formatted: fmt(y, m, d), month: m };
+        }
+
+        // Try DDMMYYYY (Rare but possible: 01011404)
+        const d2 = parseInt(digitsOnly.substring(0, 2));
+        const m2 = parseInt(digitsOnly.substring(2, 4));
+        const y2 = parseInt(digitsOnly.substring(4, 8));
+
+        if (y2 >= 1300 && y2 <= 1500 && m2 >= 1 && m2 <= 12 && d2 >= 1 && d2 <= 31) {
+            return { date: toDate(y2, m2, d2), formatted: fmt(y2, m2, d2), month: m2 };
         }
     }
 
-    // Case 2: Delimited (e.g., 1403/01/01 or 1403-1-1 or 1/1/1403)
-    if (year === 0) {
-        const parts = dateStr.split(/[\/\-\.]/);
-        if (parts.length === 3) {
-            const p1 = parseInt(parts[0]);
-            const p2 = parseInt(parts[1]);
-            const p3 = parseInt(parts[2]);
+    // --- STRATEGY 2: Delimiters (/, -, ., space) ---
+    const parts = rawStr.split(/[\/\-\.\s]+/);
+    if (parts.length === 3) {
+        const p1 = parseInt(parts[0]);
+        const p2 = parseInt(parts[1]);
+        const p3 = parseInt(parts[2]);
 
-            // Check pattern YYYY/MM/DD
-            if (p1 >= 1300 && p1 <= 1500) {
-                year = p1; month = p2; day = p3;
+        if (!isNaN(p1) && !isNaN(p2) && !isNaN(p3)) {
+            // Format 1: YYYY/MM/DD (1404/1/1)
+            if (p1 >= 1300 && p1 <= 1500 && p2 >= 1 && p2 <= 12 && p3 >= 1 && p3 <= 31) {
+                return { date: toDate(p1, p2, p3), formatted: fmt(p1, p2, p3), month: p2 };
             }
-            // Check pattern DD/MM/YYYY
-            else if (p3 >= 1300 && p3 <= 1500) {
-                year = p3; month = p2; day = p1;
-            }
-            // Check pattern Gregorian YYYY/MM/DD
-            else if (p1 > 1900) {
-                year = p1; month = p2; day = p3;
+            // Format 2: DD/MM/YYYY (1/1/1404)
+            if (p3 >= 1300 && p3 <= 1500 && p2 >= 1 && p2 <= 12 && p1 >= 1 && p1 <= 31) {
+                return { date: toDate(p3, p2, p1), formatted: fmt(p3, p2, p1), month: p2 };
             }
         }
     }
 
-    // Excel Serial Date check (if input was number)
-    if (year === 0 && typeof input === 'number' && input > 10000 && input < 100000) {
-         const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-         const jsDate = new Date(excelEpoch.getTime() + input * 24 * 60 * 60 * 1000);
-         // Convert this Gregorian date back to Jalali for "formatted" string
-         const j = convertGregorianToJalali(jsDate.getUTCFullYear(), jsDate.getUTCMonth() + 1, jsDate.getUTCDate());
-         return {
-             date: jsDate,
-             formatted: `${j.jy}/${j.jm.toString().padStart(2, '0')}/${j.jd.toString().padStart(2, '0')}`,
-             month: j.jm
-         };
-    }
-
-    // Validation
-    if (year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-        return {
-            date: createDate(year, month, day),
-            formatted: formatJalali(year, month, day),
-            month: (year < 1800) ? month : convertGregorianToJalali(year, month, day).jm
+    // --- STRATEGY 3: Excel Serial Number ---
+    // Excel dates are usually > 20000. 14040101 is > 14million, so simple check works.
+    if (typeof input === 'number' && input < 100000 && input > 1000) {
+        const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+        const jsDate = new Date(excelEpoch.getTime() + input * 24 * 60 * 60 * 1000);
+        // Convert back to Jalali for display
+        const j = convertGregorianToJalali(jsDate.getUTCFullYear(), jsDate.getUTCMonth() + 1, jsDate.getUTCDate());
+        return { 
+            date: jsDate, 
+            formatted: fmt(j.jy, j.jm, j.jd), 
+            month: j.jm 
         };
     }
 
-    // Fallback: Return today (or handle error)
+    // Fallback: Return today with error formatting
     const now = new Date();
     const jNow = convertGregorianToJalali(now.getFullYear(), now.getMonth()+1, now.getDate());
     return {
         date: now,
-        formatted: dateStr || `${jNow.jy}/${jNow.jm}/${jNow.jd}`,
+        formatted: rawStr || fmt(jNow.jy, jNow.jm, jNow.jd), // Return original string if fail, so user sees what failed
         month: 0
     };
 }
