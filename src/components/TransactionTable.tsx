@@ -16,7 +16,11 @@ interface TransactionTableProps {
   groupingMode?: 'monthly' | 'daily'; // Passed from options
 }
 
-const currencyFormatter = new Intl.NumberFormat('fa-IR');
+// Ensure grouping is enabled (3-digit separator)
+const currencyFormatter = new Intl.NumberFormat('fa-IR', {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+});
 
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
@@ -113,11 +117,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           if (m.type === 'one-to-one') {
               return matchFilter(m.a, 'a_') && matchFilter(m.b, 'b_');
           } else {
-              // For grouped, if any transaction in the group matches the filter criteria?
-              // Or should strictly all match? Usually "any" is better for searching.
-              // But strictly, we are filtering rows. 
-              // Let's require that the GROUP passes the filter. 
-              // A group passes if AT LEAST ONE of its transactions matches the filter for THAT SIDE.
               const matchA = m.a.some(t => matchFilter(t, 'a_'));
               const matchB = m.b.some(t => matchFilter(t, 'b_'));
               return matchA && matchB;
@@ -140,11 +139,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       } else {
            filteredMatched.forEach(m => {
                if (m.type === 'one-to-one') {
-                    // This logic depends on what we want to sum. 
-                    // Showing totals for 'Matched' is tricky because it has two sides. 
-                    // Let's just sum Side A for now or skip totals for matched table if confusing.
-                    // But requirement says "top of every debit and credit column".
-                    // For matched table (Side A / Side B), we need totals for A and B separately.
                     totalDebit += m.a.debit;
                     totalCredit += m.a.credit;
                } else {

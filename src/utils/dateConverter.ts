@@ -78,7 +78,13 @@ export const PERSIAN_MONTHS = [
  * - 01/01/1404
  * - Excel Serial Numbers
  */
-export function parseFlexibleDate(input: string | number): { date: Date, formatted: string, month: number } {
+export function parseFlexibleDate(input: any): { date: Date, formatted: string, month: number } {
+    if (input === null || input === undefined) {
+         const now = new Date();
+         const jNow = convertGregorianToJalali(now.getFullYear(), now.getMonth()+1, now.getDate());
+         return { date: now, formatted: `${jNow.jy}/${jNow.jm}/${jNow.jd}`, month: jNow.jm };
+    }
+
     let rawStr = String(input).trim();
     
     // 1. Normalize Persian Digits to English

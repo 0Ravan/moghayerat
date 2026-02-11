@@ -11,41 +11,83 @@ interface FileUploadProps {
   title: string;
   onFileParsed: (name: string, data: Transaction[]) => void;
   fileData: { name: string; data: Transaction[] } | null;
+  onClear?: () => void;
 }
 
-// Advanced Number Normalizer
+// Helper to clean header names
+const cleanHeader = (h: any) => String(h || '').trim();
+
+/**
+ * Strict String Converter
+ * Ensures values like "00123" remain "00123" and don't become "123".
+ * Converts numbers to string representation.
+ */
+const safeString = (value: any): string => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') {
+        // Handle dates or objects that might sneak in
+        return JSON.stringify(value);
+    }
+    return String(value).trim();
+}
+
+/**
+ * Strict Number Parser for Financial Columns
+ * Removes currency symbols, commas, spaces, and converts Persian digits.
+ */
 const parseAmount = (value: any): number => {
     if (value === undefined || value === null || value === '') return 0;
-    if (typeof value === 'number') return value;
+    
+    // If it's already a number, return it (handling NaN)
+    if (typeof value === 'number') {
+        return isNaN(value) ? 0 : value;
+    }
     
     let str = String(value).trim();
     
-    // 1. Remove standard thousand separators and spaces
-    str = str.replace(/[,٬\s]/g, '');
-    
-    // 2. Convert Persian/Arabic digits to English
+    // Quick check for dashes which often mean 0
+    if (str === '-' || str === '−') return 0;
+
+    // 1. Convert Persian/Arabic digits to English
     str = str.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
     str = str.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
+    
+    // 2. Remove invisible characters & standard separators
+    // Remove: Commas, Spaces, Non-breaking spaces, Arabic thousands separator
+    str = str.replace(/[,\s\u200B-\u200D\uFEFF٬]/g, ''); 
     
     // 3. Handle accounting negative formats like (5000) -> -5000
     if (str.startsWith('(') && str.endsWith(')')) {
         str = '-' + str.slice(1, -1);
     }
 
-    // 4. Remove any remaining non-numeric chars (except dot and minus)
-    str = str.replace(/[^\d.-]/g, '');
+    // 4. Remove any remaining non-numeric chars (allow dot . and minus -)
+    // This strips currency names like "Rials", "USD", etc.
+    str = str.replace(/[^0-9.-]/g, '');
 
     const num = parseFloat(str);
     return isNaN(num) ? 0 : num;
 }
 
-export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed, fileData }) => {
+interface ColumnOption {
+    label: string;
+    index: number;
+}
+
+export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed, fileData, onClear }) => {
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [step, setStep] = useState<'upload' | 'mapping'>('upload');
-  const [pendingFile, setPendingFile] = useState<{ name: string; headers: string[]; rows: any[]; headerRowIndex: number } | null>(null);
-  const [mapping, setMapping] = useState<{ [key: string]: string }>({
-    date: '', description: '', debit: '', credit: ''
+  
+  const [pendingFile, setPendingFile] = useState<{ 
+      name: string; 
+      rawData: any[][]; 
+      headerRowIndex: number; 
+      columns: ColumnOption[] 
+  } | null>(null);
+
+  const [mapping, setMapping] = useState<{ date: string; description: string; debit: string; credit: string; tracking: string }>({
+    date: '', description: '', debit: '', credit: '', tracking: ''
   });
 
   const handleFileChange = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,84 +98,129 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
 
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data, { type: 'array' });
+      const workbook = XLSX.read(data, { type: 'array', cellDates: false }); // Ensure we read raw values first
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+      
+      const rawData: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
 
       if (rawData.length === 0) throw new Error("فایل اکسل خالی است.");
 
       let headerRowIndex = 0;
-      for (let i = 0; i < Math.min(rawData.length, 20); i++) {
-          if ((rawData[i] as any[]).length > 2) {
+      let foundHeader = false;
+      
+      for (let i = 0; i < Math.min(rawData.length, 30); i++) {
+          const row = rawData[i];
+          const nonEmptyCells = row.filter(cell => cell !== undefined && cell !== null && String(cell).trim() !== '').length;
+          if (nonEmptyCells >= 3) {
               headerRowIndex = i;
+              foundHeader = true;
               break;
           }
       }
 
-      const headers = (rawData[headerRowIndex] as any[]).map(h => String(h).trim()).filter(h => h !== '');
-      const range = XLSX.utils.decode_range(worksheet['!ref']);
-      range.s.r = headerRowIndex;
-      const rows = XLSX.utils.sheet_to_json(worksheet, { range, raw: true, defval: '' });
+      if (!foundHeader) headerRowIndex = 0;
 
-      setPendingFile({ name: file.name, headers, rows, headerRowIndex });
+      const headerRow = rawData[headerRowIndex] || [];
+      const columns: ColumnOption[] = headerRow.map((h: any, idx: number) => ({
+          label: cleanHeader(h) || `ستون ${idx + 1}`,
+          index: idx
+      }));
+
+      setPendingFile({ name: file.name, rawData, headerRowIndex, columns });
       
-      // Auto-detect headers for convenience
-      const autoMapping: any = {};
+      const newMapping: any = { date: '', description: '', debit: '', credit: '', tracking: '' };
       const keywords: any = {
-          date: ['تاریخ', 'date', 'زمان'],
-          description: ['شرح', 'description', 'tozih'],
-          debit: ['بدهکار', 'debit', 'bed'],
-          credit: ['بستانکار', 'credit', 'bes']
+          date: ['تاریخ', 'date', 'زمان', 'time'],
+          description: ['شرح', 'description', 'desc', 'tozih', 'babat', 'sharh'],
+          debit: ['بدهکار', 'debit', 'bed', 'withdrawal'],
+          credit: ['بستانکار', 'credit', 'bes', 'deposit'],
+          tracking: ['ردگیری', 'رهگیری', 'tracking', 'trace', 'sanad', 'doc', 'شماره', 'ref']
       };
 
-      headers.forEach(h => {
-          for (const key in keywords) {
-              if (keywords[key].some((k: string) => h.toLowerCase().includes(k.toLowerCase()))) {
-                  autoMapping[key] = h;
-              }
+      const findColIndex = (keyList: string[]) => {
+          for (const key of keyList) {
+              const found = columns.find(c => c.label.toLowerCase().includes(key));
+              if (found) return String(found.index);
           }
+          return '';
+      };
+
+      Object.keys(keywords).forEach(field => {
+          newMapping[field] = findColIndex(keywords[field]);
       });
 
-      setMapping(prev => ({ ...prev, ...autoMapping }));
+      setMapping(newMapping);
       setStep('mapping');
     } catch (err: any) {
+      console.error(err);
       setError(`خطا: ${err.message}`);
     } finally {
       setIsProcessing(false);
+      event.target.value = '';
     }
   }, []);
 
   const handleConfirmMapping = () => {
     if (!pendingFile) return;
-    if (!mapping.date || (!mapping.debit && !mapping.credit)) {
-        setError("لطفاً ستون‌های ضروری (تاریخ و مبالغ) را مشخص کنید.");
+    
+    if (!mapping.date) {
+        setError("انتخاب ستون تاریخ الزامی است.");
         return;
     }
+    if (!mapping.debit && !mapping.credit) {
+         setError("حداقل یکی از ستون‌های مبلغ (بدهکار یا بستانکار) باید انتخاب شود.");
+         return;
+    }
 
-    const transactions: Transaction[] = pendingFile.rows.map((row, index) => {
-        // Normalize numbers here using the improved function
-        const debit = parseAmount(row[mapping.debit]);
-        const credit = parseAmount(row[mapping.credit]);
-        const { date, formatted, month } = parseFlexibleDate(row[mapping.date]);
+    const idxDate = parseInt(mapping.date);
+    const idxDesc = parseInt(mapping.description);
+    const idxDeb = parseInt(mapping.debit);
+    const idxCred = parseInt(mapping.credit);
+    const idxTrack = mapping.tracking ? parseInt(mapping.tracking) : -1;
+
+    const dataRows = pendingFile.rawData.slice(pendingFile.headerRowIndex + 1);
+
+    const transactions: Transaction[] = dataRows.map((row, index): Transaction | null => {
+        // FORCE NUMBER: Debit and Credit
+        const debitVal = !isNaN(idxDeb) ? parseAmount(row[idxDeb]) : 0;
+        const creditVal = !isNaN(idxCred) ? parseAmount(row[idxCred]) : 0;
         
+        if (debitVal === 0 && creditVal === 0) return null;
+
+        // DATE PARSING
+        const dateRaw = !isNaN(idxDate) ? row[idxDate] : '';
+        const { date, formatted, month } = parseFlexibleDate(dateRaw);
+        
+        // FORCE TEXT: Description and Tracking
+        // We use safeString to preserve things like leading zeros in IDs
+        const desc = !isNaN(idxDesc) ? safeString(row[idxDesc]) : '';
+        const tracking = idxTrack !== -1 ? safeString(row[idxTrack]) : undefined;
+
         return {
-          id: `r${index}-${Date.now()}-${Math.random()}`,
+          id: `r${index}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           date,
           originalDate: formatted,
           monthIndex: month,
-          description: mapping.description ? String(row[mapping.description] || '') : '',
-          debit,
-          credit,
+          description: desc,
+          debit: debitVal,
+          credit: creditVal,
           row: index + pendingFile.headerRowIndex + 2,
+          tracking
         };
-    }).filter(t => t.debit > 0 || t.credit > 0);
+    }).filter((t): t is Transaction => t !== null);
+
+    if (transactions.length === 0) {
+        setError("هیچ تراکنش معتبری یافت نشد. لطفاً ستون‌ها را بررسی کنید.");
+        return;
+    }
 
     onFileParsed(pendingFile.name, transactions);
     setStep('upload');
+    setPendingFile(null);
   };
 
   return (
-    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 flex flex-col justify-center min-h-[250px]">
+    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 flex flex-col justify-center min-h-[280px]">
       <h2 className="text-lg font-bold text-white mb-4 flex items-center justify-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
         <WandIcon className="w-5 h-5 text-cyan-400" />
         {title}
@@ -141,67 +228,85 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
 
       {step === 'upload' ? (
         fileData ? (
-            <div className="flex flex-col items-center justify-center py-4 animate-in zoom-in-90">
+            <div className="flex flex-col items-center justify-center py-4 animate-in zoom-in-90 relative">
+              {onClear && (
+                <button 
+                  onClick={onClear}
+                  className="absolute top-0 right-0 p-1 text-slate-500 hover:text-red-400 transition-colors"
+                  title="حذف فایل"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+              )}
               <div className="p-3 bg-gradient-to-tr from-green-500/20 to-emerald-500/20 rounded-full mb-3 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
                 <CheckCircleIcon className="w-12 h-12 text-green-400"/>
               </div>
-              <p className="font-bold text-white text-base truncate max-w-[200px]">{fileData.name}</p>
+              <p className="font-bold text-white text-base truncate max-w-[200px]" dir="ltr">{fileData.name}</p>
               <p className="text-xs text-slate-400 mt-1 bg-slate-800/50 px-3 py-1 rounded-full">{fileData.data.length} تراکنش</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-4 cursor-pointer">
-              <label htmlFor={id} className="cursor-pointer w-full h-full flex flex-col items-center justify-center relative">
+              <label htmlFor={id} className="cursor-pointer w-full h-full flex flex-col items-center justify-center relative z-10">
                 <div className="p-4 bg-white/5 rounded-2xl mb-3 group-hover:bg-cyan-500/20 group-hover:scale-110 transition-all duration-300 shadow-[0_0_0_1px_rgba(255,255,255,0.1)] group-hover:shadow-[0_0_20px_rgba(6,182,212,0.4)]">
                     <UploadIcon className="w-10 h-10 text-slate-400 group-hover:text-cyan-300" />
                 </div>
-                <p className="text-slate-300 font-bold text-sm group-hover:text-white transition-colors">انتخاب فایل</p>
-                <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">Excel / CSV</p>
+                <p className="text-slate-300 font-bold text-sm group-hover:text-white transition-colors">انتخاب فایل اکسل</p>
+                <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">Excel (XLSX, XLS)</p>
                 <input type="file" id={id} className="hidden" onChange={handleFileChange} accept=".xlsx, .xls, .csv" disabled={isProcessing} />
               </label>
-              {isProcessing && <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm rounded-3xl flex items-center justify-center"><p className="text-cyan-400 animate-pulse font-bold text-sm">تحلیل...</p></div>}
-              {error && <p className="mt-4 text-red-400 text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">{error}</p>}
+              {isProcessing && <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm rounded-3xl flex items-center justify-center z-20"><p className="text-cyan-400 animate-pulse font-bold text-sm">در حال تحلیل ساختار فایل...</p></div>}
+              {error && <div className="mt-4 p-2 bg-red-500/10 border border-red-500/20 rounded-lg animate-in slide-in-from-top-2"><p className="text-red-400 text-xs">{error}</p></div>}
             </div>
           )
       ) : (
         <div className="space-y-4 animate-in slide-in-from-top-4 text-right">
-            <p className="text-xs text-center text-cyan-300 mb-2 bg-cyan-900/20 p-2 rounded border border-cyan-500/20">تطبیق ستون‌ها</p>
+            <div className="flex justify-between items-center mb-2 bg-cyan-900/20 p-2 rounded border border-cyan-500/20">
+                <p className="text-xs text-cyan-300">تطبیق ستون‌ها</p>
+                <span className="text-[9px] text-slate-400 font-mono">Row: {pendingFile?.headerRowIndex! + 1}</span>
+            </div>
             
-            {/* Grid Layout for Mapping Fields to Save Vertical Space */}
-            <div className="grid grid-cols-2 gap-3" dir="rtl">
+            {/* Grid Layout */}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3" dir="rtl">
                 {[
-                    { key: 'date', label: 'تاریخ' },
+                    { key: 'date', label: 'تاریخ (الزامی)' },
                     { key: 'description', label: 'شرح' },
                     { key: 'debit', label: 'بدهکار' },
-                    { key: 'credit', label: 'بستانکار' }
+                    { key: 'credit', label: 'بستانکار' },
+                    { key: 'tracking', label: 'کد رهگیری (اختیاری)' }
                 ].map(field => (
-                    <div key={field.key} className="flex flex-col gap-1">
-                        <label className="text-[9px] font-bold text-slate-400">{field.label}</label>
+                    <div key={field.key} className={`flex flex-col gap-1 ${field.key === 'tracking' ? 'col-span-2' : ''}`}>
+                        <label className={`text-[10px] font-bold ${field.key === 'date' ? 'text-white' : 'text-slate-400'}`}>{field.label}</label>
                         <select 
-                            value={mapping[field.key]} 
+                            value={(mapping as any)[field.key]} 
                             onChange={(e) => setMapping({...mapping, [field.key]: e.target.value})}
-                            className="w-full bg-slate-900/60 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800"
+                            className={`w-full bg-slate-900/60 border rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800 ${field.key === 'date' && !(mapping as any)[field.key] ? 'border-red-500/50' : 'border-white/10'}`}
                         >
-                            <option value="">انتخاب...</option>
-                            {pendingFile?.headers.map(h => <option key={h} value={h}>{h}</option>)}
+                            <option value="">-- انتخاب --</option>
+                            {pendingFile?.columns.map(col => (
+                                <option key={col.index} value={col.index}>{col.label}</option>
+                            ))}
                         </select>
                     </div>
                 ))}
             </div>
 
-            <div className="pt-2 flex gap-2">
+            <div className="pt-3 flex gap-2">
                 <button 
                     onClick={handleConfirmMapping}
-                    className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 rounded-lg text-xs transition-all shadow-[0_0_10px_rgba(6,182,212,0.3)]"
+                    className="flex-1 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-bold py-2 rounded-lg text-xs transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)]"
                 >
-                    تایید
+                    تایید و پردازش
                 </button>
                 <button 
-                    onClick={() => setStep('upload')}
-                    className="px-3 bg-white/10 hover:bg-white/20 text-slate-300 font-medium rounded-lg text-xs transition-all"
+                    onClick={() => { setStep('upload'); setPendingFile(null); setError(null); }}
+                    className="px-4 bg-white/5 hover:bg-white/10 text-slate-300 font-medium rounded-lg text-xs transition-all border border-white/5"
                 >
                     لغو
                 </button>
             </div>
+            {error && <p className="text-red-400 text-xs text-center mt-2 font-bold">{error}</p>}
         </div>
       )}
     </div>

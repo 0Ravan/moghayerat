@@ -165,6 +165,7 @@ export default function App() {
                                     title="فایل اول (مرجع)" 
                                     onFileParsed={(name, data) => setFileA({ name, data })}
                                     fileData={fileA}
+                                    onClear={() => setFileA(null)}
                                 />
                             </div>
                             <div className="w-full">
@@ -173,6 +174,7 @@ export default function App() {
                                     title="فایل دوم (دفاتر)" 
                                     onFileParsed={(name, data) => setFileB({ name, data })}
                                     fileData={fileB}
+                                    onClear={() => setFileB(null)}
                                 />
                             </div>
                         </div>

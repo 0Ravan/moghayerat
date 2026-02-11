@@ -1,3 +1,4 @@
+
 import React, { useMemo } from 'react';
 import type { ReconciliationResult, Transaction, BalanceInfo, Balance } from '../types';
 
@@ -9,7 +10,10 @@ interface PrintLayoutProps {
   printType: 'full' | 'standard';
 }
 
-const currencyFormatter = new Intl.NumberFormat('fa-IR');
+const currencyFormatter = new Intl.NumberFormat('fa-IR', {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+});
 const TOLERANCE = 0.01;
 
 const formatDateForPrint = (date: Date): string => {
