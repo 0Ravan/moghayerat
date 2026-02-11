@@ -52,66 +52,55 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
   }
 
   return (
-    <div className="w-full">
-      <div className="flex items-center gap-3 mb-4 border-b border-slate-700/50 pb-3">
-          <div className="w-1 h-6 bg-cyan-500 rounded-full"></div>
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-200 uppercase tracking-wider">مانده نهایی حساب‌ها</h3>
-            <p className="text-[10px] text-slate-500 mt-0.5">جهت ایجاد صورت مغایرت استاندارد (اختیاری)</p>
-          </div>
+    <div className="h-full flex flex-col justify-center">
+      <div className="flex items-center gap-2 mb-4 pb-2 border-b border-white/5">
+          <div className="w-1.5 h-1.5 bg-amber-400 rounded-full shadow-[0_0_10px_orange]"></div>
+          <h3 className="text-sm font-extrabold text-slate-200 uppercase tracking-wider">مانده‌های اولیه</h3>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="space-y-3">
         {/* Party A Input */}
-        <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 hover:border-slate-600 transition-colors">
-          <label className="block text-xs font-bold text-slate-400 mb-2 truncate">
+        <div className="bg-slate-800/40 p-2.5 rounded-xl border border-white/5 flex items-center gap-2">
+          <label className="text-[10px] font-bold text-slate-400 w-16 truncate" title={fileAName}>
             {fileAName}
           </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              id="balanceA_amount"
-              value={formatNumber(balances.balanceA?.amount)}
-              onChange={(e) => handleBalanceChange('balanceA', 'amount', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 text-sm font-mono"
-              placeholder="0"
-            />
-            <select
-              id="balanceA_type"
-              value={balances.balanceA?.type || 'debit'}
-              onChange={(e) => handleBalanceChange('balanceA', 'type', e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white text-xs focus:ring-1 focus:ring-cyan-500 outline-none"
-            >
-              <option value="debit">بدهکار</option>
-              <option value="credit">بستانکار</option>
-            </select>
-          </div>
+          <input
+            type="text"
+            value={formatNumber(balances.balanceA?.amount)}
+            onChange={(e) => handleBalanceChange('balanceA', 'amount', e.target.value)}
+            className="flex-1 bg-slate-900/50 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white placeholder-slate-600 focus:border-cyan-500 text-xs font-mono outline-none text-left"
+            placeholder="0"
+          />
+          <select
+            value={balances.balanceA?.type || 'debit'}
+            onChange={(e) => handleBalanceChange('balanceA', 'type', e.target.value)}
+            className="bg-slate-900/50 border border-slate-700/50 rounded-lg px-1 py-1.5 text-white text-[10px] outline-none"
+          >
+            <option value="debit">بد</option>
+            <option value="credit">بس</option>
+          </select>
         </div>
         
         {/* Party B Input */}
-        <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 hover:border-slate-600 transition-colors">
-          <label className="block text-xs font-bold text-slate-400 mb-2 truncate">
+        <div className="bg-slate-800/40 p-2.5 rounded-xl border border-white/5 flex items-center gap-2">
+          <label className="text-[10px] font-bold text-slate-400 w-16 truncate" title={fileBName}>
             {fileBName}
           </label>
-          <div className="flex gap-2">
-             <input
-              type="text"
-              id="balanceB_amount"
-              value={formatNumber(balances.balanceB?.amount)}
-              onChange={(e) => handleBalanceChange('balanceB', 'amount', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 text-sm font-mono"
-              placeholder="0"
-            />
-            <select
-              id="balanceB_type"
-              value={balances.balanceB?.type || 'debit'}
-              onChange={(e) => handleBalanceChange('balanceB', 'type', e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white text-xs focus:ring-1 focus:ring-cyan-500 outline-none"
-            >
-              <option value="debit">بدهکار</option>
-              <option value="credit">بستانکار</option>
-            </select>
-          </div>
+           <input
+            type="text"
+            value={formatNumber(balances.balanceB?.amount)}
+            onChange={(e) => handleBalanceChange('balanceB', 'amount', e.target.value)}
+            className="flex-1 bg-slate-900/50 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white placeholder-slate-600 focus:border-cyan-500 text-xs font-mono outline-none text-left"
+            placeholder="0"
+          />
+          <select
+            value={balances.balanceB?.type || 'debit'}
+            onChange={(e) => handleBalanceChange('balanceB', 'type', e.target.value)}
+            className="bg-slate-900/50 border border-slate-700/50 rounded-lg px-1 py-1.5 text-white text-[10px] outline-none"
+          >
+            <option value="debit">بد</option>
+            <option value="credit">بس</option>
+          </select>
         </div>
       </div>
     </div>

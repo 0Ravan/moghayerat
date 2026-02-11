@@ -13,13 +13,28 @@ interface FileUploadProps {
   fileData: { name: string; data: Transaction[] } | null;
 }
 
+// Advanced Number Normalizer
 const parseAmount = (value: any): number => {
     if (value === undefined || value === null || value === '') return 0;
     if (typeof value === 'number') return value;
-    let str = String(value).trim().replace(/[,٬\s]/g, '');
+    
+    let str = String(value).trim();
+    
+    // 1. Remove standard thousand separators and spaces
+    str = str.replace(/[,٬\s]/g, '');
+    
+    // 2. Convert Persian/Arabic digits to English
     str = str.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
     str = str.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
-    if (str.startsWith('(') && str.endsWith(')')) str = '-' + str.slice(1, -1);
+    
+    // 3. Handle accounting negative formats like (5000) -> -5000
+    if (str.startsWith('(') && str.endsWith(')')) {
+        str = '-' + str.slice(1, -1);
+    }
+
+    // 4. Remove any remaining non-numeric chars (except dot and minus)
+    str = str.replace(/[^\d.-]/g, '');
+
     const num = parseFloat(str);
     return isNaN(num) ? 0 : num;
 }
@@ -96,6 +111,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
     }
 
     const transactions: Transaction[] = pendingFile.rows.map((row, index) => {
+        // Normalize numbers here using the improved function
         const debit = parseAmount(row[mapping.debit]);
         const credit = parseAmount(row[mapping.credit]);
         const { date, formatted, month } = parseFlexibleDate(row[mapping.date]);
@@ -117,70 +133,70 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
   };
 
   return (
-    <div className="glass-card rounded-3xl p-8 text-center transition-all hover:border-cyan-500/50">
-      <h2 className="text-xl font-bold text-white mb-6 flex items-center justify-center gap-3">
-        <WandIcon className="w-6 h-6 text-cyan-400" />
+    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 h-full flex flex-col justify-center">
+      <h2 className="text-lg font-bold text-white mb-4 flex items-center justify-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+        <WandIcon className="w-5 h-5 text-cyan-400" />
         {title}
       </h2>
 
       {step === 'upload' ? (
         fileData ? (
-            <div className="flex flex-col items-center justify-center h-48 animate-in zoom-in-90">
-              <div className="p-4 bg-green-500/10 rounded-2xl mb-4">
-                <CheckCircleIcon className="w-16 h-16 text-green-400"/>
+            <div className="flex flex-col items-center justify-center py-4 animate-in zoom-in-90">
+              <div className="p-3 bg-gradient-to-tr from-green-500/20 to-emerald-500/20 rounded-full mb-3 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                <CheckCircleIcon className="w-12 h-12 text-green-400"/>
               </div>
-              <p className="font-black text-white text-lg">{fileData.name}</p>
-              <p className="text-sm text-slate-400 mt-1">{fileData.data.length} تراکنش با موفقیت تحلیل شد</p>
+              <p className="font-bold text-white text-base truncate max-w-[200px]">{fileData.name}</p>
+              <p className="text-xs text-slate-400 mt-1 bg-slate-800/50 px-3 py-1 rounded-full">{fileData.data.length} تراکنش</p>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-48 group cursor-pointer">
+            <div className="flex flex-col items-center justify-center py-4 cursor-pointer">
               <label htmlFor={id} className="cursor-pointer w-full h-full flex flex-col items-center justify-center relative">
-                <div className="p-5 bg-white/5 rounded-3xl mb-4 group-hover:bg-cyan-500/20 group-hover:scale-110 transition-all duration-300">
-                    <UploadIcon className="w-12 h-12 text-slate-400 group-hover:text-cyan-400" />
+                <div className="p-4 bg-white/5 rounded-2xl mb-3 group-hover:bg-cyan-500/20 group-hover:scale-110 transition-all duration-300 shadow-[0_0_0_1px_rgba(255,255,255,0.1)] group-hover:shadow-[0_0_20px_rgba(6,182,212,0.4)]">
+                    <UploadIcon className="w-10 h-10 text-slate-400 group-hover:text-cyan-300" />
                 </div>
-                <p className="text-slate-300 font-bold group-hover:text-white transition-colors">انتخاب فایل اکسل</p>
-                <p className="text-[10px] text-slate-500 mt-2 uppercase tracking-widest">XLSX, CSV</p>
+                <p className="text-slate-300 font-bold text-sm group-hover:text-white transition-colors">انتخاب فایل</p>
+                <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">Excel / CSV</p>
                 <input type="file" id={id} className="hidden" onChange={handleFileChange} accept=".xlsx, .xls, .csv" disabled={isProcessing} />
               </label>
-              {isProcessing && <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm rounded-3xl flex items-center justify-center"><p className="text-cyan-400 animate-pulse font-bold">در حال خواندن فایل...</p></div>}
-              {error && <p className="mt-4 text-red-400 text-xs bg-red-500/10 px-4 py-2 rounded-lg">{error}</p>}
+              {isProcessing && <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm rounded-3xl flex items-center justify-center"><p className="text-cyan-400 animate-pulse font-bold text-sm">تحلیل...</p></div>}
+              {error && <p className="mt-4 text-red-400 text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">{error}</p>}
             </div>
           )
       ) : (
-        <div className="space-y-4 animate-in slide-in-from-top-4">
-            <p className="text-sm text-slate-400 mb-4 bg-blue-500/10 p-2 rounded-lg border border-blue-500/20">لطفاً ستون‌های فایل اکسل را با فیلدهای برنامه تطبیق دهید:</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-right" dir="rtl">
+        <div className="space-y-3 animate-in slide-in-from-top-4 text-right">
+            <p className="text-xs text-center text-cyan-300 mb-2 bg-cyan-900/20 p-2 rounded border border-cyan-500/20">تطبیق ستون‌ها</p>
+            <div className="grid grid-cols-1 gap-2" dir="rtl">
                 {[
-                    { key: 'date', label: 'ستون تاریخ (الزامی)' },
-                    { key: 'description', label: 'ستون شرح (اختیاری)' },
-                    { key: 'debit', label: 'ستون بدهکار' },
-                    { key: 'credit', label: 'ستون بستانکار' }
+                    { key: 'date', label: 'تاریخ' },
+                    { key: 'description', label: 'شرح' },
+                    { key: 'debit', label: 'بدهکار' },
+                    { key: 'credit', label: 'بستانکار' }
                 ].map(field => (
-                    <div key={field.key} className="space-y-1">
-                        <label className="text-xs font-bold text-cyan-300 mr-2">{field.label}</label>
+                    <div key={field.key} className="flex items-center gap-2">
+                        <label className="text-[10px] font-bold text-slate-400 w-12">{field.label}</label>
                         <select 
                             value={mapping[field.key]} 
                             onChange={(e) => setMapping({...mapping, [field.key]: e.target.value})}
-                            className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3 py-3 text-sm text-white focus:ring-2 focus:ring-cyan-500 outline-none appearance-none transition-all hover:bg-slate-800"
+                            className="flex-1 bg-slate-900/60 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800"
                         >
-                            <option value="">-- انتخاب کنید --</option>
+                            <option value="">انتخاب...</option>
                             {pendingFile?.headers.map(h => <option key={h} value={h}>{h}</option>)}
                         </select>
                     </div>
                 ))}
             </div>
-            <div className="pt-6 flex gap-3">
+            <div className="pt-2 flex gap-2">
                 <button 
                     onClick={handleConfirmMapping}
-                    className="flex-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95"
+                    className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 rounded-lg text-xs transition-all shadow-[0_0_10px_rgba(6,182,212,0.3)]"
                 >
-                    تایید و پردازش
+                    تایید
                 </button>
                 <button 
                     onClick={() => setStep('upload')}
-                    className="px-6 bg-slate-700 hover:bg-slate-600 text-slate-300 font-medium rounded-xl transition-all"
+                    className="px-3 bg-white/10 hover:bg-white/20 text-slate-300 font-medium rounded-lg text-xs transition-all"
                 >
-                    بازگشت
+                    لغو
                 </button>
             </div>
         </div>
