@@ -158,8 +158,8 @@ export default function App() {
                 {!results ? (
                     <div className="animate-in slide-in-from-bottom-6 duration-700">
                          {/* Upload Area */}
-                        <div className="grid grid-cols-1 gap-6 mb-8">
-                            <div className="h-[200px]">
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8 items-start">
+                            <div className="w-full">
                                 <FileUpload 
                                     id="file-a" 
                                     title="فایل اول (مرجع)" 
@@ -167,7 +167,7 @@ export default function App() {
                                     fileData={fileA}
                                 />
                             </div>
-                            <div className="h-[200px]">
+                            <div className="w-full">
                                 <FileUpload 
                                     id="file-b" 
                                     title="فایل دوم (دفاتر)" 

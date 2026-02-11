@@ -133,7 +133,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
   };
 
   return (
-    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 h-full flex flex-col justify-center">
+    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 flex flex-col justify-center min-h-[250px]">
       <h2 className="text-lg font-bold text-white mb-4 flex items-center justify-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
         <WandIcon className="w-5 h-5 text-cyan-400" />
         {title}
@@ -163,21 +163,23 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
             </div>
           )
       ) : (
-        <div className="space-y-3 animate-in slide-in-from-top-4 text-right">
+        <div className="space-y-4 animate-in slide-in-from-top-4 text-right">
             <p className="text-xs text-center text-cyan-300 mb-2 bg-cyan-900/20 p-2 rounded border border-cyan-500/20">تطبیق ستون‌ها</p>
-            <div className="grid grid-cols-1 gap-2" dir="rtl">
+            
+            {/* Grid Layout for Mapping Fields to Save Vertical Space */}
+            <div className="grid grid-cols-2 gap-3" dir="rtl">
                 {[
                     { key: 'date', label: 'تاریخ' },
                     { key: 'description', label: 'شرح' },
                     { key: 'debit', label: 'بدهکار' },
                     { key: 'credit', label: 'بستانکار' }
                 ].map(field => (
-                    <div key={field.key} className="flex items-center gap-2">
-                        <label className="text-[10px] font-bold text-slate-400 w-12">{field.label}</label>
+                    <div key={field.key} className="flex flex-col gap-1">
+                        <label className="text-[9px] font-bold text-slate-400">{field.label}</label>
                         <select 
                             value={mapping[field.key]} 
                             onChange={(e) => setMapping({...mapping, [field.key]: e.target.value})}
-                            className="flex-1 bg-slate-900/60 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800"
+                            className="w-full bg-slate-900/60 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800"
                         >
                             <option value="">انتخاب...</option>
                             {pendingFile?.headers.map(h => <option key={h} value={h}>{h}</option>)}
@@ -185,6 +187,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
                     </div>
                 ))}
             </div>
+
             <div className="pt-2 flex gap-2">
                 <button 
                     onClick={handleConfirmMapping}
