@@ -1,3 +1,4 @@
+
 import React from 'react';
 import type { ReconciliationOptions as ReconOptionsType } from '../types';
 
@@ -12,83 +13,83 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
   };
 
   return (
-    <div className="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-4">
-      <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+      <div className="flex flex-col lg:flex-row gap-6 items-center">
         
-        {/* Title - Compact */}
-        <div className="lg:w-auto w-full border-b lg:border-b-0 lg:border-l border-slate-700 pb-4 lg:pb-0 lg:pl-6">
-            <h3 className="text-lg font-bold text-slate-100 whitespace-nowrap">تنظیمات مغایرت‌گیری</h3>
+        {/* Title Section */}
+        <div className="lg:w-auto w-full border-b lg:border-b-0 lg:border-l border-slate-800 pb-4 lg:pb-0 lg:pl-6">
+            <h3 className="text-sm font-extrabold text-slate-300 uppercase tracking-wider whitespace-nowrap">پارامترهای تطبیق</h3>
         </div>
         
-        <div className="flex flex-1 flex-col md:flex-row gap-4 w-full">
-            {/* Matching Logic Section */}
-            <div className="flex-1 bg-slate-700/30 rounded p-3 flex flex-col justify-center">
-            <span className="text-xs font-medium text-slate-400 mb-2 block">منطق تطبیق مبالغ</span>
-            <div className="flex gap-4">
-                <label className="flex items-center cursor-pointer hover:text-cyan-300 transition-colors">
-                <input
-                    type="radio"
-                    name="matchType"
-                    value="cross"
-                    checked={options.matchType === 'cross'}
-                    onChange={() => handleOptionChange('matchType', 'cross')}
-                    className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 focus:ring-cyan-600 accent-cyan-500"
-                />
-                <span className="ml-2 text-sm text-slate-200">متقاطع (بدهکار ↔ بستانکار)</span>
-                </label>
-                <label className="flex items-center cursor-pointer hover:text-cyan-300 transition-colors">
-                <input
-                    type="radio"
-                    name="matchType"
-                    value="direct"
-                    checked={options.matchType === 'direct'}
-                    onChange={() => handleOptionChange('matchType', 'direct')}
-                    className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 focus:ring-cyan-600 accent-cyan-500"
-                />
-                <span className="ml-2 text-sm text-slate-200">مستقیم (هم‌جهت)</span>
-                </label>
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+            {/* Logic Type */}
+            <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
+                <span className="text-[10px] font-bold text-cyan-500 mb-2 block uppercase">استراتژی مبالغ</span>
+                <div className="flex gap-3">
+                    <label className="flex items-center cursor-pointer">
+                        <input
+                            type="radio"
+                            name="matchType"
+                            value="cross"
+                            checked={options.matchType === 'cross'}
+                            onChange={() => handleOptionChange('matchType', 'cross')}
+                            className="w-3.5 h-3.5 text-cyan-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-cyan-500 accent-cyan-500"
+                        />
+                        <span className="ml-2 text-xs font-medium text-slate-300">متقاطع (رفت و برگشت)</span>
+                    </label>
+                    <label className="flex items-center cursor-pointer">
+                        <input
+                            type="radio"
+                            name="matchType"
+                            value="direct"
+                            checked={options.matchType === 'direct'}
+                            onChange={() => handleOptionChange('matchType', 'direct')}
+                            className="w-3.5 h-3.5 text-cyan-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-cyan-500 accent-cyan-500"
+                        />
+                        <span className="ml-2 text-xs font-medium text-slate-300">مستقیم (هم‌جهت)</span>
+                    </label>
+                </div>
             </div>
 
-            {/* Date Condition Section */}
-            <div className="flex-1 bg-slate-700/30 rounded p-3 flex flex-col justify-center">
-                 <span className="text-xs font-medium text-slate-400 mb-2 block">شرط تاریخ</span>
+            {/* Date Tolerance */}
+            <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
+                 <span className="text-[10px] font-bold text-indigo-400 mb-2 block uppercase">تولرانس زمانی</span>
                 <div className="flex items-center">
                     <input
                     id="useDate"
                     type="checkbox"
                     checked={options.useDate}
                     onChange={(e) => handleOptionChange('useDate', e.target.checked)}
-                    className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 rounded focus:ring-cyan-600 accent-cyan-500"
+                    className="w-3.5 h-3.5 text-indigo-500 bg-slate-700 border-slate-500 rounded focus:ring-indigo-500 accent-indigo-500"
                     />
-                    <label htmlFor="useDate" className="mr-2 text-sm text-slate-200 cursor-pointer">
-                    بازه زمانی:
+                    <label htmlFor="useDate" className="mr-2 text-xs font-medium text-slate-300 cursor-pointer">
+                    محدودیت بازه:
                     </label>
                     <input
                     type="number"
                     value={options.dateWindow}
                     onChange={(e) => handleOptionChange('dateWindow', parseInt(e.target.value) || 1)}
                     disabled={!options.useDate}
-                    className="w-12 mx-2 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-center text-sm disabled:opacity-50 focus:border-cyan-500 outline-none transition-colors"
+                    className="w-10 mx-2 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-center text-xs text-white disabled:opacity-30 focus:border-indigo-500 outline-none"
                     min="1"
                     />
-                    <span className="text-sm text-slate-400">روز</span>
+                    <span className="text-xs text-slate-500">روز</span>
                 </div>
             </div>
 
-            {/* Tracking Code Matching Section */}
-            <div className="flex-1 bg-slate-700/30 rounded p-3 flex flex-col justify-center">
-                <span className="text-xs font-medium text-slate-400 mb-2 block">شرط پیشرفته</span>
-                <div className="flex items-center">
+            {/* Strict Mode */}
+            <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
+                <span className="text-[10px] font-bold text-green-400 mb-2 block uppercase">شناسه یکتا</span>
+                <div className="flex items-center mt-1">
                     <input
                     id="useTracking"
                     type="checkbox"
                     checked={options.useTracking}
                     onChange={(e) => handleOptionChange('useTracking', e.target.checked)}
-                    className="w-4 h-4 text-cyan-500 bg-slate-600 border-slate-500 rounded focus:ring-cyan-600 accent-cyan-500"
+                    className="w-3.5 h-3.5 text-green-500 bg-slate-700 border-slate-500 rounded focus:ring-green-500 accent-green-500"
                     />
-                    <label htmlFor="useTracking" className="mr-2 text-sm text-slate-200 cursor-pointer">
-                    تطبیق دقیق با کد رهگیری/سند
+                    <label htmlFor="useTracking" className="mr-2 text-xs font-medium text-slate-300 cursor-pointer">
+                    تطبیق اجباری با کد رهگیری/سند
                     </label>
                 </div>
             </div>

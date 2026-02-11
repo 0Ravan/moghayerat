@@ -1,12 +1,11 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import type { Transaction, AISuggestion } from '../../src/types';
 
-// Helper function to format date, which arrives as an ISO string from the client
 const formatDateForAI = (dateStr: string): string => {
     return new Date(dateStr).toISOString().split('T')[0]; // YYYY-MM-DD
 }
 
-// Netlify serverless function handler
 export const handler = async (event: any) => {
     if (event.httpMethod !== 'POST') {
         return {
@@ -25,42 +24,50 @@ export const handler = async (event: any) => {
             };
         }
         
-        // The API key is securely used from environment variables on the server-side
-        const apiKey = process.env.API_KEY;
-        if (!apiKey) {
-            console.error("API_KEY environment variable not set in Netlify.");
+        if (!process.env.API_KEY) {
+            console.error("API_KEY environment variable not set.");
             return {
                 statusCode: 500,
                 body: JSON.stringify({ error: 'Server configuration error: API key is missing.' })
             };
         }
     
-        const ai = new GoogleGenAI({ apiKey });
+        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
         const targetAmount = target.debit > 0 ? target.debit : target.credit;
         
+        // Specialized prompt for Iranian Banking Reconciliation
         const prompt = `
-            You are an expert accounting assistant from Iran, specializing in transaction reconciliation. Your language is Persian.
-            Given a target transaction and a list of potential matching transactions, find the single most likely match.
-            Consider these factors in order of importance:
-            1.  Very similar or identical amounts.
-            2.  Close proximity of dates (within a few days is a strong signal).
-            3.  Semantic similarity in descriptions (e.g., matching invoice numbers, names, or concepts).
+            You are a Senior Financial Auditor AI specializing in the reconciliation of Iranian banking transactions (Sheba, Satna, Paya, Cheques).
+            Your task is to identify if the "Target Transaction" matches any of the "Candidate Transactions".
+
+            Context:
+            - Descriptions often contain transliterated Persian (Finglish) or mix English/Persian.
+            - "Tozih", "Babat", "Sharh" mean Description.
+            - Amounts usually match exactly, but small floating-point errors (epsilon) are acceptable.
+            - Dates might have a 1-3 day lag due to banking holidays or processing times (Satna/Paya cycles).
+            - Look for matching reference numbers (Tracking ID, Check Number) inside the description text if the amount matches.
 
             Target Transaction:
             - Date: ${formatDateForAI(target.date)}
             - Description: "${target.description}"
             - Amount: ${targetAmount}
 
-            Potential Matches (select only one):
+            Candidate Transactions:
             ${candidates.map((c: Transaction, i: number) => `
-            ${i}. Date: ${formatDateForAI(c.date as unknown as string)}, Description: "${c.description}", Amount: ${c.debit > 0 ? c.debit : c.credit}`).join('')}
+            [Index ${i}] Date: ${formatDateForAI(c.date as unknown as string)} | Desc: "${c.description}" | Amount: ${c.debit > 0 ? c.debit : c.credit}`).join('')}
 
-            Respond ONLY with a JSON object that follows this schema. Do not add any other text or markdown formatting.
+            Instructions:
+            1. Analyze candidates. Prioritize EXACT amount matches first.
+            2. If amounts match, check date proximity (Target Date +/- 3 days).
+            3. If multiple candidates have same amount/date, use semantic description matching (common names, invoice numbers).
+            4. If no candidate is a strong match, return bestMatchIndex: -1.
+
+            Return JSON ONLY. No markdown.
         `;
         
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: "gemini-3-flash-preview",
             contents: prompt,
             config: {
                 responseMimeType: "application/json",
@@ -69,15 +76,15 @@ export const handler = async (event: any) => {
                     properties: {
                         bestMatchIndex: {
                           type: Type.INTEGER,
-                          description: "The 0-based index of the best match from the list. Respond with -1 if no suitable match is found.",
+                          description: "The index of the best candidate. -1 if no match found.",
                         },
                         confidence: {
                           type: Type.STRING,
-                          description: "Your confidence level in this match. Can be 'High', 'Medium', or 'Low'.",
+                          description: "High, Medium, or Low.",
                         },
                         reasoning: {
                           type: Type.STRING,
-                          description: "A brief, one-sentence explanation in Persian for your choice.",
+                          description: "A short explanation in Persian (Farsi) explaining why this match was chosen or why no match was found.",
                         },
                     }
                 }
@@ -87,10 +94,6 @@ export const handler = async (event: any) => {
         const jsonText = response.text.trim();
         const suggestion = JSON.parse(jsonText);
         
-        if (typeof suggestion.bestMatchIndex !== 'number' || typeof suggestion.reasoning !== 'string') {
-            throw new Error("Invalid JSON structure from AI.");
-        }
-
         return {
             statusCode: 200,
             headers: { "Content-Type": "application/json" },
