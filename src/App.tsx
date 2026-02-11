@@ -164,6 +164,7 @@ export default function App() {
                     <ReconciliationOptions 
                     options={reconOptions}
                     onOptionsChange={setReconOptions}
+                    onApply={results ? handleReconcile : undefined}
                     />
                 </div>
 

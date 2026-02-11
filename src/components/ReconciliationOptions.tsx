@@ -5,9 +5,10 @@ import type { ReconciliationOptions as ReconOptionsType } from '../types';
 interface ReconciliationOptionsProps {
   options: ReconOptionsType;
   onOptionsChange: (options: ReconOptionsType) => void;
+  onApply?: () => void;
 }
 
-export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ options, onOptionsChange }) => {
+export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ options, onOptionsChange, onApply }) => {
   const handleOptionChange = (field: keyof ReconOptionsType, value: any) => {
     onOptionsChange({ ...options, [field]: value });
   };
@@ -77,21 +78,34 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                 </div>
             </div>
 
-            {/* Strict Mode */}
-            <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
-                <span className="text-[10px] font-bold text-green-400 mb-2 block uppercase">شناسه یکتا</span>
-                <div className="flex items-center mt-1">
-                    <input
-                    id="useTracking"
-                    type="checkbox"
-                    checked={options.useTracking}
-                    onChange={(e) => handleOptionChange('useTracking', e.target.checked)}
-                    className="w-3.5 h-3.5 text-green-500 bg-slate-700 border-slate-500 rounded focus:ring-green-500 accent-green-500"
-                    />
-                    <label htmlFor="useTracking" className="mr-2 text-xs font-medium text-slate-300 cursor-pointer">
-                    تطبیق اجباری با کد رهگیری/سند
-                    </label>
+            {/* Strict Mode & Apply Button */}
+            <div className="flex gap-2">
+                <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors flex-grow">
+                    <span className="text-[10px] font-bold text-green-400 mb-2 block uppercase">شناسه یکتا</span>
+                    <div className="flex items-center mt-1">
+                        <input
+                        id="useTracking"
+                        type="checkbox"
+                        checked={options.useTracking}
+                        onChange={(e) => handleOptionChange('useTracking', e.target.checked)}
+                        className="w-3.5 h-3.5 text-green-500 bg-slate-700 border-slate-500 rounded focus:ring-green-500 accent-green-500"
+                        />
+                        <label htmlFor="useTracking" className="mr-2 text-xs font-medium text-slate-300 cursor-pointer">
+                        تطبیق اجباری
+                        </label>
+                    </div>
                 </div>
+                
+                {onApply && (
+                     <button 
+                        onClick={onApply}
+                        className="bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white rounded-lg px-4 flex flex-col items-center justify-center transition-all shadow-lg shadow-emerald-900/20 active:scale-95 border border-emerald-400/20"
+                        title="اعمال تغییرات و پردازش مجدد"
+                    >
+                        <span className="text-lg font-bold">↵</span>
+                        <span className="text-[10px] font-bold">اعمال</span>
+                    </button>
+                )}
             </div>
         </div>
 

@@ -19,13 +19,27 @@ const currencyFormatter = new Intl.NumberFormat('fa-IR');
 
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
-        {showTracking && <td className="p-2 text-sm text-slate-400">{transaction.tracking || ''}</td>}
+        <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
+        {showTracking && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
         {/* CRITICAL: Use originalDate which is now guaranteed to be formatted correctly (1404/01/01) */}
-        <td className="p-2 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
-        <td className="p-2 text-sm text-slate-200">{transaction.description}</td>
-        <td className="p-2 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-        <td className="p-2 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+        <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
+        <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
+        <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+        <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
     </tr>
+);
+
+const FilterInput = ({ value, onChange, placeholder }: { value: string, onChange: (val: string) => void, placeholder?: string }) => (
+    <div className="mt-2 relative">
+        <input
+            type="text"
+            value={value || ''}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full bg-slate-900/50 border border-slate-600 rounded px-2 py-1 text-[10px] text-white focus:border-cyan-500 outline-none placeholder-slate-500"
+            placeholder={placeholder || 'فیلتر...'}
+            onClick={(e) => e.stopPropagation()}
+        />
+    </div>
 );
 
 export const TransactionTable: React.FC<TransactionTableProps> = ({
@@ -41,6 +55,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<{ [key: string]: (AISuggestion & { targetId: string }) | undefined }>({});
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<Record<string, string>>({});
   
   const hasTrackingData = useMemo(() => {
     if (isUnmatched) {
@@ -63,6 +78,53 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       return newSet;
     });
   };
+
+  const updateFilter = (key: string, value: string) => {
+      setFilters(prev => ({ ...prev, [key]: value }));
+  };
+
+  const matchFilter = (t: Transaction, prefix: string = '') => {
+      const keys = ['row', 'tracking', 'originalDate', 'description', 'debit', 'credit'];
+      for (const k of keys) {
+          const filterVal = filters[`${prefix}${k}`];
+          if (!filterVal) continue;
+          
+          let valToCheck = '';
+          if (k === 'row') valToCheck = String(t.row);
+          else if (k === 'originalDate') valToCheck = t.originalDate; // Filter by string date
+          else if (k === 'debit') valToCheck = String(t.debit);
+          else if (k === 'credit') valToCheck = String(t.credit);
+          else if (k === 'tracking') valToCheck = t.tracking || '';
+          else valToCheck = String((t as any)[k] || '');
+          
+          if (!valToCheck.toLowerCase().includes(filterVal.toLowerCase())) return false;
+      }
+      return true;
+  };
+
+  const filteredUnmatched = useMemo(() => {
+      if (!unmatchedData) return [];
+      return unmatchedData.filter(t => matchFilter(t));
+  }, [unmatchedData, filters]);
+
+  const filteredMatched = useMemo(() => {
+      if (!matchedData) return [];
+      return matchedData.filter(m => {
+          if (m.type === 'one-to-one') {
+              return matchFilter(m.a, 'a_') && matchFilter(m.b, 'b_');
+          } else {
+              // For grouped, if any transaction in the group matches the filter criteria?
+              // Or should strictly all match? Usually "any" is better for searching.
+              // But strictly, we are filtering rows. 
+              // Let's require that the GROUP passes the filter. 
+              // A group passes if AT LEAST ONE of its transactions matches the filter for THAT SIDE.
+              const matchA = m.a.some(t => matchFilter(t, 'a_'));
+              const matchB = m.b.some(t => matchFilter(t, 'b_'));
+              return matchA && matchB;
+          }
+      });
+  }, [matchedData, filters]);
+
 
   const handleAiSuggest = async (targetTransaction: Transaction) => {
     if (!potentialMatches || !getAiSuggestion) return;
@@ -229,49 +291,97 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const colCountB = hasTrackingData ? 6 : 5;
 
   return (
-    <div className="overflow-x-auto">
-      {tableName && <h3 className="text-lg font-semibold mb-4 text-cyan-400 border-b border-cyan-900 pb-2">{tableName}</h3>}
+    <div className="overflow-x-auto overflow-y-auto max-h-[70vh] border border-slate-700 rounded-lg shadow-inner custom-scrollbar relative">
+      {tableName && <h3 className="sticky left-0 right-0 text-lg font-semibold mb-0 text-cyan-400 bg-slate-800/95 backdrop-blur-sm border-b border-cyan-900 p-4 z-30">{tableName}</h3>}
       <table className="w-full text-right table-fixed border-collapse">
-        <thead className="bg-slate-700 text-slate-200">
+        <thead className="bg-slate-700 text-slate-200 sticky top-0 z-20 shadow-lg">
           {isUnmatched ? (
             <tr>
-              <th className="p-3 text-sm font-semibold w-16">ردیف</th>
-              {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
-              <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
-              <th className="p-3 text-sm font-semibold">شرح</th>
-              <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
-              <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
-              <th className="p-3 text-sm font-semibold text-center w-16">AI</th>
+              <th className="p-3 text-sm font-semibold w-24 sticky top-0 bg-slate-700 z-20">
+                  ردیف
+                  <FilterInput value={filters['row']} onChange={v => updateFilter('row', v)} />
+              </th>
+              {hasTrackingData && <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                  ردگیری
+                  <FilterInput value={filters['tracking']} onChange={v => updateFilter('tracking', v)} />
+              </th>}
+              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                  تاریخ
+                  <FilterInput value={filters['originalDate']} onChange={v => updateFilter('originalDate', v)} />
+              </th>
+              <th className="p-3 text-sm font-semibold sticky top-0 bg-slate-700 z-20">
+                  شرح
+                  <FilterInput value={filters['description']} onChange={v => updateFilter('description', v)} />
+              </th>
+              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                  بدهکار
+                  <FilterInput value={filters['debit']} onChange={v => updateFilter('debit', v)} />
+              </th>
+              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                  بستانکار
+                  <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
+              </th>
+              <th className="p-3 text-sm font-semibold text-center w-16 sticky top-0 bg-slate-700 z-20">AI</th>
             </tr>
           ) : (
             <>
               <tr>
-                <th colSpan={colCountA} className="p-3 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800">{fileAName}</th>
-                <th className="w-px bg-slate-900 border-b border-slate-600"></th>
-                <th colSpan={colCountB} className="p-3 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800">{fileBName}</th>
+                <th colSpan={colCountA} className="p-2 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800 sticky top-0 z-20">{fileAName}</th>
+                <th className="w-px bg-slate-900 border-b border-slate-600 sticky top-0 z-20"></th>
+                <th colSpan={colCountB} className="p-2 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800 sticky top-0 z-20">{fileBName}</th>
               </tr>
               <tr>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
-                <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
-                <th className="p-3 text-sm font-semibold">شرح</th>
-                <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
-                <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
-                <th className="w-px bg-slate-900"></th>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24">ردگیری</th>}
-                <th className="p-3 text-sm font-semibold w-32">تاریخ</th>
-                <th className="p-3 text-sm font-semibold">شرح</th>
-                <th className="p-3 text-sm font-semibold w-32">بدهکار</th>
-                <th className="p-3 text-sm font-semibold w-32">بستانکار</th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24 bg-slate-700 sticky top-[37px] z-20">
+                    ردگیری
+                     <FilterInput value={filters['a_tracking']} onChange={v => updateFilter('a_tracking', v)} />
+                </th>}
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    تاریخ
+                    <FilterInput value={filters['a_originalDate']} onChange={v => updateFilter('a_originalDate', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold bg-slate-700 sticky top-[37px] z-20">
+                    شرح
+                    <FilterInput value={filters['a_description']} onChange={v => updateFilter('a_description', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    بدهکار
+                    <FilterInput value={filters['a_debit']} onChange={v => updateFilter('a_debit', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    بستانکار
+                     <FilterInput value={filters['a_credit']} onChange={v => updateFilter('a_credit', v)} />
+                </th>
+                <th className="w-px bg-slate-900 sticky top-[37px] z-20"></th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24 bg-slate-700 sticky top-[37px] z-20">
+                    ردگیری
+                    <FilterInput value={filters['b_tracking']} onChange={v => updateFilter('b_tracking', v)} />
+                </th>}
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    تاریخ
+                    <FilterInput value={filters['b_originalDate']} onChange={v => updateFilter('b_originalDate', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold bg-slate-700 sticky top-[37px] z-20">
+                    شرح
+                    <FilterInput value={filters['b_description']} onChange={v => updateFilter('b_description', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    بدهکار
+                    <FilterInput value={filters['b_debit']} onChange={v => updateFilter('b_debit', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 bg-slate-700 sticky top-[37px] z-20">
+                    بستانکار
+                    <FilterInput value={filters['b_credit']} onChange={v => updateFilter('b_credit', v)} />
+                </th>
               </tr>
             </>
           )}
         </thead>
         <tbody>
-          {isUnmatched && unmatchedData?.map(renderUnmatchedRow)}
-          {!isUnmatched && matchedData?.map(renderMatchedRow)}
+          {isUnmatched && filteredUnmatched.map(renderUnmatchedRow)}
+          {!isUnmatched && filteredMatched.map(renderMatchedRow)}
         </tbody>
       </table>
-      {((isUnmatched && unmatchedData?.length === 0) || (!isUnmatched && matchedData?.length === 0)) && (
+      {((isUnmatched && filteredUnmatched.length === 0) || (!isUnmatched && filteredMatched.length === 0)) && (
         <div className="text-center py-8 text-slate-500 bg-slate-800/20">
           <p>هیچ موردی برای نمایش وجود ندارد.</p>
         </div>
