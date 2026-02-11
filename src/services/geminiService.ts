@@ -1,3 +1,4 @@
+
 import type { Transaction, AISuggestion } from '../types';
 
 export const suggestMatch = async (
@@ -31,6 +32,6 @@ export const suggestMatch = async (
     } catch (error) {
         console.error("Error calling suggestMatch proxy:", error);
         // Re-throw a user-friendly error
-        throw new Error("ارتباط با سرویس هوش مصنوعی برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.");
+        throw new Error("ارتباط با سرور تحلیل برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.");
     }
 };

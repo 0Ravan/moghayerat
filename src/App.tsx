@@ -19,10 +19,10 @@ const initialReconOptions: ReconOptionsType = {
 };
 
 const Signature = () => (
-  <div className="fixed bottom-4 right-4 z-50 animate-bounce-slow no-print">
-    <div className="glass-card px-3 py-1.5 rounded-full flex items-center gap-2 hover:bg-white/10 transition-colors cursor-default border border-white/5">
+  <div className="fixed bottom-4 right-4 z-50 animate-bounce-slow no-print pointer-events-none">
+    <div className="glass-card px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/5 bg-slate-900/40 backdrop-blur-md">
       <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_cyan]"></div>
-      <p className="text-[10px] font-bold text-white/70">Engineered by Mehdi Ravan</p>
+      <p className="text-[10px] font-bold text-slate-300">طراحی و توسعه: مهدی روان</p>
     </div>
   </div>
 );
@@ -122,10 +122,10 @@ export default function App() {
   const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden font-[Vazirmatn] text-slate-200 selection:bg-cyan-500/30 bg-[#050B14]">
+    <div className="min-h-screen relative overflow-hidden font-[Vazirmatn] text-slate-200 selection:bg-cyan-500/30 bg-[#050B14] flex flex-col md:flex-row">
        
        {/* --- Dreamland Background --- */}
-       <div className="fixed inset-0 z-0">
+       <div className="fixed inset-0 z-0 pointer-events-none">
           {/* Deep Space Gradient */}
           <div className="absolute inset-0 bg-radial-gradient from-[#0f172a] via-[#020617] to-black"></div>
           
@@ -141,134 +141,133 @@ export default function App() {
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.04] mix-blend-overlay"></div>
        </div>
 
-      <div className="relative z-10 p-4 sm:p-6 max-w-[1600px] mx-auto">
-        
-        {/* Header */}
-        <header className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-4">
-                 <div className="relative group">
-                    <div className="absolute inset-0 bg-cyan-500/40 blur-xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                    <div className="relative p-2 bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl border border-white/10 shadow-2xl">
-                        <LogoIcon className="w-8 h-8 text-cyan-400" />
-                    </div>
-                 </div>
-                 <div>
+       {/* --- Main Content Area (Right in RTL) --- */}
+       <main className="relative z-10 flex-1 p-4 md:p-8 overflow-y-auto h-screen custom-scrollbar order-1 md:order-1 transition-all duration-500">
+            {/* Header */}
+            <header className="flex justify-between items-center mb-8 bg-slate-900/40 backdrop-blur-md p-4 rounded-2xl border border-white/5">
+                <div>
                      <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-slate-300 tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">
-                        مغایرت‌گیری هوشمند
+                        سامانه مغایرت‌گیری
                      </h1>
+                     <p className="text-[10px] text-slate-400 font-bold tracking-[0.3em] mt-1 opacity-70">Financial Reconciliation System</p>
+                </div>
+            </header>
+
+            {/* Content Switcher */}
+            <div className="space-y-6 pb-20">
+                {!results ? (
+                    <div className="animate-in slide-in-from-bottom-6 duration-700">
+                         {/* Upload Area */}
+                        <div className="grid grid-cols-1 gap-6 mb-8">
+                            <div className="h-[200px]">
+                                <FileUpload 
+                                    id="file-a" 
+                                    title="فایل اول (مرجع)" 
+                                    onFileParsed={(name, data) => setFileA({ name, data })}
+                                    fileData={fileA}
+                                />
+                            </div>
+                            <div className="h-[200px]">
+                                <FileUpload 
+                                    id="file-b" 
+                                    title="فایل دوم (دفاتر)" 
+                                    onFileParsed={(name, data) => setFileB({ name, data })}
+                                    fileData={fileB}
+                                />
+                            </div>
+                        </div>
+
+                         {/* Loading State */}
+                        {isReconciling && (
+                            <div className="flex justify-center py-12">
+                                <div className="glass-card px-8 py-6 rounded-3xl flex flex-col items-center">
+                                    <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin mb-4 shadow-[0_0_15px_cyan]"></div>
+                                    <p className="text-cyan-300 font-bold animate-pulse">سیستم در حال پردازش اطلاعات...</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {!filesLoaded && !isReconciling && (
+                             <div className="opacity-70 hover:opacity-100 transition-opacity">
+                                <Instructions />
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className="animate-in zoom-in-95 duration-500">
+                        <ResultsDisplay 
+                            results={results} 
+                            fileAName={fileA?.name || 'فایل اول'} 
+                            fileBName={fileB?.name || 'فایل دوم'}
+                            getAiSuggestion={suggestMatch}
+                            onAdvancedReconcile={handleAdvancedReconcile}
+                            isAdvancedReconciling={isAdvancedReconciling}
+                            groupingMode={reconOptions.groupingMode}
+                        />
+                    </div>
+                )}
+            </div>
+       </main>
+
+       {/* --- Settings Dock (Left in RTL) --- */}
+       <aside className="relative z-20 w-full md:w-80 lg:w-96 bg-slate-900/60 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-white/10 p-6 flex flex-col gap-6 order-2 md:order-2 md:h-screen md:sticky md:top-0 overflow-y-auto custom-scrollbar shadow-2xl">
+            <div className="flex items-center gap-3 mb-2">
+                 <div className="p-2 bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl border border-white/10 shadow-lg">
+                    <LogoIcon className="w-6 h-6 text-cyan-400" />
                  </div>
+                 <h2 className="text-lg font-bold text-slate-200">پنل تنظیمات</h2>
+            </div>
+
+            <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
+                {/* Balance Input Section */}
+                <div className="glass-card p-4 rounded-2xl bg-slate-800/40 border border-white/5">
+                    <BalanceInput 
+                        balances={balances}
+                        onBalanceChange={setBalances}
+                        fileAName={fileA?.name || 'فایل اول'}
+                        fileBName={fileB?.name || 'فایل دوم'}
+                    />
+                </div>
+
+                {/* Options Section */}
+                <div className="glass-card p-4 rounded-2xl bg-slate-800/40 border border-white/5">
+                    <ReconciliationOptions 
+                        options={reconOptions}
+                        onOptionsChange={setReconOptions}
+                        onApply={results ? handleReconcile : undefined}
+                    />
+                </div>
+
+                {/* Action Buttons */}
+                <div className="pt-4 border-t border-white/5 flex flex-col gap-3">
+                    {filesLoaded && !results && (
+                        <button 
+                            onClick={handleReconcile}
+                            disabled={!canReconcile}
+                            className="w-full py-3 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all font-bold text-sm active:scale-95 disabled:opacity-50 disabled:shadow-none relative overflow-hidden group"
+                        >
+                            <span className="relative z-10">{isReconciling ? 'در حال پردازش...' : 'اجرای عملیات مغایرت‌گیری'}</span>
+                            <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:animate-shimmer"></div>
+                        </button>
+                    )}
+                    
+                    {filesLoaded && (
+                         <button onClick={handleReset} className="w-full py-3 bg-slate-800 hover:bg-red-500/10 text-slate-400 hover:text-red-400 border border-white/5 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs">
+                            شروع مجدد / بارگذاری فایل جدید
+                        </button>
+                    )}
+                </div>
             </div>
             
-             <div className="flex gap-3">
-                 {filesLoaded && (
-                    <button onClick={handleReset} className="glass-card px-4 py-2 rounded-xl text-xs font-bold text-red-300 hover:bg-red-500/10 hover:border-red-500/30 transition-all">
-                        شروع مجدد
-                    </button>
-                 )}
-                 {filesLoaded && !results && (
-                     <button 
-                        onClick={handleReconcile}
-                        disabled={!canReconcile}
-                        className="relative overflow-hidden px-6 py-2 rounded-xl font-bold text-white bg-cyan-600 hover:bg-cyan-500 transition-all shadow-[0_0_20px_rgba(6,182,212,0.4)] hover:shadow-[0_0_30px_rgba(6,182,212,0.6)] active:scale-95 disabled:opacity-50 disabled:shadow-none"
-                     >
-                        <span className="relative z-10">{isReconciling ? 'در حال پردازش...' : 'اجرای عملیات'}</span>
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] animate-shimmer"></div>
-                     </button>
-                 )}
-             </div>
-        </header>
-
-        <main className="grid grid-cols-12 gap-6 pb-20">
-            {/* Top Row: File Uploads & Settings */}
-            {!results && (
-                <div className="col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in slide-in-from-bottom-6 duration-700">
-                    {/* Left: Files */}
-                    <div className="lg:col-span-7 xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 h-full min-h-[220px]">
-                        <FileUpload 
-                            id="file-a" 
-                            title="فایل اول" 
-                            onFileParsed={(name, data) => setFileA({ name, data })}
-                            fileData={fileA}
-                        />
-                        <FileUpload 
-                            id="file-b" 
-                            title="فایل دوم" 
-                            onFileParsed={(name, data) => setFileB({ name, data })}
-                            fileData={fileB}
-                        />
-                    </div>
-                    
-                    {/* Right: Controls (Only visible if files loaded or for layout balance) */}
-                    <div className="lg:col-span-5 xl:col-span-4 glass-card rounded-3xl p-5 grid grid-cols-2 gap-4 h-full min-h-[220px]">
-                         <div className="col-span-1 border-l border-white/5 pl-4">
-                             <BalanceInput 
-                                balances={balances}
-                                onBalanceChange={setBalances}
-                                fileAName={fileA?.name || 'فایل اول'}
-                                fileBName={fileB?.name || 'فایل دوم'}
-                             />
-                         </div>
-                         <div className="col-span-1">
-                             <ReconciliationOptions 
-                                options={reconOptions}
-                                onOptionsChange={setReconOptions}
-                                onApply={undefined}
-                             />
-                         </div>
-                         {!filesLoaded && (
-                             <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] rounded-3xl z-10 flex items-center justify-center">
-                                 <p className="text-sm text-slate-400 bg-slate-900 px-4 py-2 rounded-full border border-white/10">منتظر بارگذاری فایل‌ها...</p>
-                             </div>
-                         )}
-                    </div>
-                </div>
-            )}
-
-            {/* Loading State */}
-            {isReconciling && (
-                 <div className="col-span-12 flex justify-center py-12">
-                     <div className="glass-card px-8 py-6 rounded-3xl flex flex-col items-center">
-                         <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin mb-4 shadow-[0_0_15px_cyan]"></div>
-                         <p className="text-cyan-300 font-bold animate-pulse">هوش مصنوعی در حال تحلیل...</p>
-                     </div>
-                 </div>
-            )}
-
-            {/* Results Area */}
-            {results && (
-                <div className="col-span-12 animate-in zoom-in-95 duration-500">
-                    <ResultsDisplay 
-                        results={results} 
-                        fileAName={fileA?.name || 'فایل اول'} 
-                        fileBName={fileB?.name || 'فایل دوم'}
-                        getAiSuggestion={suggestMatch}
-                        onAdvancedReconcile={handleAdvancedReconcile}
-                        isAdvancedReconciling={isAdvancedReconciling}
-                        groupingMode={reconOptions.groupingMode}
-                    />
-                    
-                    {/* Floating Settings Trigger if needed, or inline controls */}
-                    <div className="mt-6 glass-card p-4 rounded-2xl flex justify-center lg:justify-start max-w-fit mx-auto lg:mx-0">
-                         <div className="flex gap-4 items-center">
-                             <span className="text-xs font-bold text-slate-400 ml-2">تغییر پارامترها:</span>
-                             <ReconciliationOptions 
-                                options={reconOptions}
-                                onOptionsChange={setReconOptions}
-                                onApply={handleReconcile}
-                             />
-                         </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Instructions (Bottom if files not loaded) */}
             {!filesLoaded && (
-                <div className="col-span-12 mt-4 opacity-70 hover:opacity-100 transition-opacity">
-                    <Instructions />
+                <div className="mt-auto p-4 rounded-xl bg-cyan-500/5 border border-cyan-500/10 text-center">
+                    <p className="text-xs text-cyan-400/80 leading-relaxed">
+                        برای فعال شدن تنظیمات، لطفاً فایل‌های اکسل خود را در بخش مربوطه بارگذاری نمایید.
+                    </p>
                 </div>
             )}
-        </main>
-      </div>
+       </aside>
+
       <Signature />
     </div>
   );
