@@ -15,6 +15,7 @@ const initialReconOptions: ReconOptionsType = {
   useDate: false,
   dateWindow: 3,
   useTracking: false,
+  groupingMode: 'monthly',
 };
 
 const Signature = () => (
@@ -182,6 +183,8 @@ export default function App() {
                     getAiSuggestion={suggestMatch}
                     onAdvancedReconcile={handleAdvancedReconcile}
                     isAdvancedReconciling={isAdvancedReconciling}
+                    // Pass the option directly
+                    groupingMode={reconOptions.groupingMode}
                     />
                 )}
             </div>

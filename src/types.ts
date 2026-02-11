@@ -56,4 +56,5 @@ export interface ReconciliationOptions {
   useDate: boolean;
   dateWindow: number; // in days
   useTracking: boolean; // New option for matching by tracking code
+  groupingMode: 'monthly' | 'daily'; // New option for view/export mode
 }

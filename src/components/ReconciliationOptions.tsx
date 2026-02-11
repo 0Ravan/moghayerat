@@ -22,11 +22,11 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
             <h3 className="text-sm font-extrabold text-slate-300 uppercase tracking-wider whitespace-nowrap">پارامترهای تطبیق</h3>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 w-full">
             {/* Logic Type */}
             <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
                 <span className="text-[10px] font-bold text-cyan-500 mb-2 block uppercase">استراتژی مبالغ</span>
-                <div className="flex gap-3">
+                <div className="flex gap-2">
                     <label className="flex items-center cursor-pointer">
                         <input
                             type="radio"
@@ -36,7 +36,7 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                             onChange={() => handleOptionChange('matchType', 'cross')}
                             className="w-3.5 h-3.5 text-cyan-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-cyan-500 accent-cyan-500"
                         />
-                        <span className="ml-2 text-xs font-medium text-slate-300">متقاطع (رفت و برگشت)</span>
+                        <span className="ml-1 text-xs font-medium text-slate-300">متقاطع</span>
                     </label>
                     <label className="flex items-center cursor-pointer">
                         <input
@@ -47,7 +47,36 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                             onChange={() => handleOptionChange('matchType', 'direct')}
                             className="w-3.5 h-3.5 text-cyan-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-cyan-500 accent-cyan-500"
                         />
-                        <span className="ml-2 text-xs font-medium text-slate-300">مستقیم (هم‌جهت)</span>
+                        <span className="ml-1 text-xs font-medium text-slate-300">مستقیم</span>
+                    </label>
+                </div>
+            </div>
+
+            {/* Grouping Mode (New) */}
+             <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50 hover:border-slate-600 transition-colors">
+                <span className="text-[10px] font-bold text-pink-500 mb-2 block uppercase">نوع نمایش/خروجی</span>
+                <div className="flex gap-2">
+                    <label className="flex items-center cursor-pointer">
+                        <input
+                            type="radio"
+                            name="groupingMode"
+                            value="monthly"
+                            checked={options.groupingMode === 'monthly'}
+                            onChange={() => handleOptionChange('groupingMode', 'monthly')}
+                            className="w-3.5 h-3.5 text-pink-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-pink-500 accent-pink-500"
+                        />
+                        <span className="ml-1 text-xs font-medium text-slate-300">ماهانه</span>
+                    </label>
+                    <label className="flex items-center cursor-pointer">
+                        <input
+                            type="radio"
+                            name="groupingMode"
+                            value="daily"
+                            checked={options.groupingMode === 'daily'}
+                            onChange={() => handleOptionChange('groupingMode', 'daily')}
+                            className="w-3.5 h-3.5 text-pink-500 bg-slate-700 border-slate-500 focus:ring-1 focus:ring-pink-500 accent-pink-500"
+                        />
+                        <span className="ml-1 text-xs font-medium text-slate-300">روزانه</span>
                     </label>
                 </div>
             </div>
@@ -64,14 +93,14 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
                     className="w-3.5 h-3.5 text-indigo-500 bg-slate-700 border-slate-500 rounded focus:ring-indigo-500 accent-indigo-500"
                     />
                     <label htmlFor="useDate" className="mr-2 text-xs font-medium text-slate-300 cursor-pointer">
-                    محدودیت بازه:
+                    محدودیت
                     </label>
                     <input
                     type="number"
                     value={options.dateWindow}
                     onChange={(e) => handleOptionChange('dateWindow', parseInt(e.target.value) || 1)}
                     disabled={!options.useDate}
-                    className="w-10 mx-2 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-center text-xs text-white disabled:opacity-30 focus:border-indigo-500 outline-none"
+                    className="w-10 mx-1 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-center text-xs text-white disabled:opacity-30 focus:border-indigo-500 outline-none"
                     min="1"
                     />
                     <span className="text-xs text-slate-500">روز</span>

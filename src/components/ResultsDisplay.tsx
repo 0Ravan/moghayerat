@@ -22,9 +22,10 @@ interface ResultsDisplayProps {
   getAiSuggestion: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
   onAdvancedReconcile: () => void;
   isAdvancedReconciling: boolean;
+  groupingMode?: 'monthly' | 'daily';
 }
 
-export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileAName, fileBName, getAiSuggestion, onAdvancedReconcile, isAdvancedReconciling }) => {
+export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileAName, fileBName, getAiSuggestion, onAdvancedReconcile, isAdvancedReconciling, groupingMode = 'monthly' }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   
@@ -91,30 +92,83 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
 
     const wb = XLSX.utils.book_new();
 
-    const wsA_data = filterByMonth(results.unmatchedA).map(t => ({
-      'ردیف': t.row,
-      'ردگیری': t.tracking || '',
-      'تاریخ': t.originalDate,
-      'شرح': t.description,
-      'بدهکار': t.debit,
-      'بستانکار': t.credit,
-    }));
-    
-    const wsA = XLSX.utils.json_to_sheet(wsA_data);
-    XLSX.utils.book_append_sheet(wb, wsA, "مغایرت فایل اول");
-    
-    const wsB_data = filterByMonth(results.unmatchedB).map(t => ({
-      'ردیف': t.row,
-      'ردگیری': t.tracking || '',
-      'تاریخ': t.originalDate,
-      'شرح': t.description,
-      'بدهکار': t.debit,
-      'بستانکار': t.credit,
-    }));
-    const wsB = XLSX.utils.json_to_sheet(wsB_data);
-    XLSX.utils.book_append_sheet(wb, wsB, "مغایرت فایل دوم");
+    // Helper to process a side (A or B)
+    const processSide = (transactions: Transaction[], sideLabel: string) => {
+        // 1. Group by Month first
+        const months = [...new Set(transactions.map(t => t.monthIndex))].filter(m => m && m >=1 && m <=12).sort((a,b) => (a as number) - (b as number));
+        
+        if (months.length === 0) return; // No data with months
 
-    XLSX.writeFile(wb, "صورت_مغایرت.xlsx");
+        months.forEach(monthIndex => {
+            const monthName = PERSIAN_MONTHS[(monthIndex as number) - 1];
+            const monthData = transactions.filter(t => t.monthIndex === monthIndex);
+            
+            const sheetData: any[][] = [];
+            
+            // Add Sheet Header
+            sheetData.push([`${sideLabel} - ${monthName}`]);
+            sheetData.push([]); // Spacer
+
+            if (groupingMode === 'daily') {
+                // Group by specific Date String
+                const days: Record<string, Transaction[]> = {};
+                monthData.forEach(t => {
+                    const dateStr = t.originalDate;
+                    if (!days[dateStr]) days[dateStr] = [];
+                    days[dateStr].push(t);
+                });
+                
+                const sortedDays = Object.keys(days).sort();
+                
+                sortedDays.forEach(day => {
+                    // Day Header
+                    sheetData.push([`تاریخ: ${day}`]);
+                    // Column Headers
+                    sheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
+                    
+                    // Rows
+                    days[day].forEach(t => {
+                         sheetData.push([
+                            t.row,
+                            t.tracking || '',
+                            t.originalDate,
+                            t.description,
+                            t.debit,
+                            t.credit
+                         ]);
+                    });
+                    
+                    // Spacer between days
+                    sheetData.push([]); 
+                    sheetData.push([]); 
+                });
+
+            } else {
+                // Standard Monthly Dump
+                 sheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
+                 monthData.forEach(t => {
+                        sheetData.push([
+                            t.row,
+                            t.tracking || '',
+                            t.originalDate,
+                            t.description,
+                            t.debit,
+                            t.credit
+                        ]);
+                 });
+            }
+
+            const ws = XLSX.utils.aoa_to_sheet(sheetData);
+            // Limit sheet name length for Excel (max 31 chars)
+            const sheetName = `${sideLabel}-${monthName}`.substring(0, 30);
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        });
+    }
+
+    processSide(results.unmatchedA, "اول"); // "First"
+    processSide(results.unmatchedB, "دوم"); // "Second"
+
+    XLSX.writeFile(wb, "صورت_مغایرت_تفکیکی.xlsx");
   };
 
   return (
@@ -145,9 +199,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
                 </button>
                 <button 
                     onClick={handleExportToExcel}
-                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200 text-sm font-semibold"
+                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200 text-sm font-semibold shadow-lg shadow-green-900/30"
                 >
-                    خروجی اکسل
+                    خروجی اکسل ({groupingMode === 'daily' ? 'روزانه' : 'ماهانه'})
                 </button>
                 <button 
                     onClick={() => setIsPrintModalOpen(true)}
@@ -198,6 +252,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
               matchedData={filterMatchedByMonth(results.matched)}
               fileAName={fileAName}
               fileBName={fileBName}
+              groupingMode={groupingMode}
             />
           )}
           {activeTab === 'unmatchedA' && (
@@ -207,6 +262,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
               getAiSuggestion={getAiSuggestion}
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
+              groupingMode={groupingMode}
             />
           )}
           {activeTab === 'unmatchedB' && (
@@ -216,6 +272,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
               getAiSuggestion={getAiSuggestion}
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
+              groupingMode={groupingMode}
             />
           )}
         </div>

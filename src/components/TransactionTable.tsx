@@ -13,6 +13,7 @@ interface TransactionTableProps {
   fileBName?: string;
   potentialMatches?: Transaction[];
   getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
+  groupingMode?: 'monthly' | 'daily'; // Passed from options
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
@@ -21,7 +22,6 @@ const TransactionRow: React.FC<{ transaction: Transaction, className?: string, s
     <tr className={className}>
         <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
         {showTracking && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        {/* CRITICAL: Use originalDate which is now guaranteed to be formatted correctly (1404/01/01) */}
         <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
         <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
@@ -50,7 +50,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   fileAName,
   fileBName,
   potentialMatches,
-  getAiSuggestion
+  getAiSuggestion,
+  groupingMode = 'monthly'
 }) => {
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<{ [key: string]: (AISuggestion & { targetId: string }) | undefined }>({});
@@ -113,17 +114,65 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           if (m.type === 'one-to-one') {
               return matchFilter(m.a, 'a_') && matchFilter(m.b, 'b_');
           } else {
-              // For grouped, if any transaction in the group matches the filter criteria?
-              // Or should strictly all match? Usually "any" is better for searching.
-              // But strictly, we are filtering rows. 
-              // Let's require that the GROUP passes the filter. 
-              // A group passes if AT LEAST ONE of its transactions matches the filter for THAT SIDE.
               const matchA = m.a.some(t => matchFilter(t, 'a_'));
               const matchB = m.b.some(t => matchFilter(t, 'b_'));
               return matchA && matchB;
           }
       });
   }, [matchedData, filters]);
+
+  // --- Calculate Dynamic Totals ---
+  const totals = useMemo(() => {
+      let totalDebit = 0;
+      let totalCredit = 0;
+      let totalCount = 0;
+
+      if (isUnmatched) {
+          filteredUnmatched.forEach(t => {
+              totalDebit += t.debit || 0;
+              totalCredit += t.credit || 0;
+          });
+          totalCount = filteredUnmatched.length;
+      } else {
+           filteredMatched.forEach(m => {
+               if (m.type === 'one-to-one') {
+                    // This logic depends on what we want to sum. 
+                    // Showing totals for 'Matched' is tricky because it has two sides. 
+                    // Let's just sum Side A for now or skip totals for matched table if confusing.
+                    // But requirement says "top of every debit and credit column".
+                    // For matched table (Side A / Side B), we need totals for A and B separately.
+                    totalDebit += m.a.debit;
+                    totalCredit += m.a.credit;
+               } else {
+                   m.a.forEach(t => {
+                       totalDebit += t.debit;
+                       totalCredit += t.credit;
+                   });
+               }
+           });
+           totalCount = filteredMatched.length;
+      }
+      
+      return { totalDebit, totalCredit, totalCount };
+  }, [isUnmatched, filteredUnmatched, filteredMatched]);
+
+
+  // --- Matched Totals (Split A/B) ---
+  const matchedTotals = useMemo(() => {
+    if (isUnmatched) return null;
+    let debitA = 0, creditA = 0, debitB = 0, creditB = 0;
+    
+    filteredMatched.forEach(m => {
+        if (m.type === 'one-to-one') {
+            debitA += m.a.debit; creditA += m.a.credit;
+            debitB += m.b.debit; creditB += m.b.credit;
+        } else {
+            m.a.forEach(t => { debitA += t.debit; creditA += t.credit; });
+            m.b.forEach(t => { debitB += t.debit; creditB += t.credit; });
+        }
+    });
+    return { debitA, creditA, debitB, creditB };
+  }, [isUnmatched, filteredMatched]);
 
 
   const handleAiSuggest = async (targetTransaction: Transaction) => {
@@ -176,6 +225,43 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       default: return 'bg-slate-600';
     }
   }
+
+  // --- Rendering Rows with Daily Grouping Support ---
+  
+  const renderRows = () => {
+      if (!isUnmatched) {
+          return filteredMatched.map(renderMatchedRow);
+      }
+
+      // If Daily Grouping is ON for Unmatched Table
+      if (groupingMode === 'daily') {
+          // Group by Date
+          const grouped: Record<string, Transaction[]> = {};
+          filteredUnmatched.forEach(t => {
+              const dateKey = t.originalDate;
+              if (!grouped[dateKey]) grouped[dateKey] = [];
+              grouped[dateKey].push(t);
+          });
+          
+          // Sort dates
+          const sortedDates = Object.keys(grouped).sort();
+
+          return sortedDates.map(date => (
+              <React.Fragment key={date}>
+                  {/* Daily Header Separator */}
+                  <tr className="bg-slate-900/80 sticky top-[72px] z-10 border-b border-cyan-500/30">
+                      <td colSpan={hasTrackingData ? 8 : 7} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest">
+                          {date}
+                      </td>
+                  </tr>
+                  {grouped[date].map((t, idx) => renderUnmatchedRow(t, idx))}
+              </React.Fragment>
+          ));
+      }
+
+      return filteredUnmatched.map(renderUnmatchedRow);
+  };
+
 
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
     const suggestion = aiSuggestions[transaction.id];
@@ -296,33 +382,50 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       <table className="w-full text-right table-fixed border-collapse">
         <thead className="bg-slate-700 text-slate-200 sticky top-0 z-20 shadow-lg">
           {isUnmatched ? (
-            <tr>
-              <th className="p-3 text-sm font-semibold w-24 sticky top-0 bg-slate-700 z-20">
-                  ردیف
-                  <FilterInput value={filters['row']} onChange={v => updateFilter('row', v)} />
-              </th>
-              {hasTrackingData && <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                  ردگیری
-                  <FilterInput value={filters['tracking']} onChange={v => updateFilter('tracking', v)} />
-              </th>}
-              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                  تاریخ
-                  <FilterInput value={filters['originalDate']} onChange={v => updateFilter('originalDate', v)} />
-              </th>
-              <th className="p-3 text-sm font-semibold sticky top-0 bg-slate-700 z-20">
-                  شرح
-                  <FilterInput value={filters['description']} onChange={v => updateFilter('description', v)} />
-              </th>
-              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                  بدهکار
-                  <FilterInput value={filters['debit']} onChange={v => updateFilter('debit', v)} />
-              </th>
-              <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                  بستانکار
-                  <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
-              </th>
-              <th className="p-3 text-sm font-semibold text-center w-16 sticky top-0 bg-slate-700 z-20">AI</th>
-            </tr>
+            <>
+                {/* 1. Header Row (Sticky) */}
+                <tr>
+                <th className="p-3 text-sm font-semibold w-24 sticky top-0 bg-slate-700 z-20">
+                    ردیف
+                    <FilterInput value={filters['row']} onChange={v => updateFilter('row', v)} />
+                </th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                    ردگیری
+                    <FilterInput value={filters['tracking']} onChange={v => updateFilter('tracking', v)} />
+                </th>}
+                <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                    تاریخ
+                    <FilterInput value={filters['originalDate']} onChange={v => updateFilter('originalDate', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold sticky top-0 bg-slate-700 z-20">
+                    شرح
+                    <FilterInput value={filters['description']} onChange={v => updateFilter('description', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                    بدهکار
+                    <FilterInput value={filters['debit']} onChange={v => updateFilter('debit', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
+                    بستانکار
+                    <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
+                </th>
+                <th className="p-3 text-sm font-semibold text-center w-16 sticky top-0 bg-slate-700 z-20">AI</th>
+                </tr>
+
+                {/* 2. Dynamic Totals Row (Sticky below Header) */}
+                <tr className="bg-slate-800 border-b border-slate-600 shadow-md sticky top-[72px] z-20">
+                    <td className="p-2 text-xs text-slate-400 font-bold" colSpan={hasTrackingData ? 4 : 3}>
+                        جمع کل ({totals.totalCount} ردیف)
+                    </td>
+                    <td className="p-2 text-xs font-mono font-bold text-amber-400">
+                        {currencyFormatter.format(totals.totalDebit)}
+                    </td>
+                    <td className="p-2 text-xs font-mono font-bold text-sky-400">
+                        {currencyFormatter.format(totals.totalCredit)}
+                    </td>
+                    <td></td>
+                </tr>
+            </>
           ) : (
             <>
               <tr>
@@ -373,12 +476,22 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <FilterInput value={filters['b_credit']} onChange={v => updateFilter('b_credit', v)} />
                 </th>
               </tr>
+              {matchedTotals && (
+                <tr className="bg-slate-800 border-b border-slate-600 shadow-md sticky top-[108px] z-20">
+                    <td className="p-2 text-xs text-slate-400 font-bold" colSpan={hasTrackingData ? 3 : 2}>جمع کل</td>
+                    <td className="p-2 text-xs font-mono font-bold text-amber-400">{currencyFormatter.format(matchedTotals.debitA)}</td>
+                    <td className="p-2 text-xs font-mono font-bold text-sky-400">{currencyFormatter.format(matchedTotals.creditA)}</td>
+                    <td></td>
+                    <td className="p-2 text-xs text-slate-400 font-bold" colSpan={hasTrackingData ? 3 : 2}>جمع کل</td>
+                    <td className="p-2 text-xs font-mono font-bold text-amber-400">{currencyFormatter.format(matchedTotals.debitB)}</td>
+                    <td className="p-2 text-xs font-mono font-bold text-sky-400">{currencyFormatter.format(matchedTotals.creditB)}</td>
+                </tr>
+              )}
             </>
           )}
         </thead>
         <tbody>
-          {isUnmatched && filteredUnmatched.map(renderUnmatchedRow)}
-          {!isUnmatched && filteredMatched.map(renderMatchedRow)}
+          {renderRows()}
         </tbody>
       </table>
       {((isUnmatched && filteredUnmatched.length === 0) || (!isUnmatched && filteredMatched.length === 0)) && (
