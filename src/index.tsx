@@ -1,6 +1,14 @@
+
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
+import ReactGA from "react-ga4";
 import App from './App';
+
+// Initialize Google Analytics 4
+ReactGA.initialize("G-CPF75WQRZC");
+
+// Send initial page view
+ReactGA.send({ hitType: "pageview", page: window.location.pathname + window.location.search });
 
 interface ErrorBoundaryProps {
   children?: ReactNode;
