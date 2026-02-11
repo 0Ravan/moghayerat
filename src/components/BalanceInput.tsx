@@ -1,3 +1,4 @@
+
 import React from 'react';
 import type { BalanceInfo, Balance } from '../types';
 
@@ -20,15 +21,9 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
 
     if (field === 'amount') {
       let sanitizedValue = String(value);
-      
-      // Remove thousand separators (Persian and English)
       sanitizedValue = sanitizedValue.replace(/[,٬]/g, '');
-
-      // Convert Persian/Arabic numerals to Latin numerals
       sanitizedValue = sanitizedValue.replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1728));
       sanitizedValue = sanitizedValue.replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1584));
-      
-      // Remove any remaining non-numeric characters except for a decimal point.
       sanitizedValue = sanitizedValue.replace(/[^\d.]/g, '');
 
       const numericValue = parseFloat(sanitizedValue);
@@ -43,7 +38,6 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
       };
     }
     
-    // If amount is 0, we can treat it as undefined to clear the input
     if (newBalance.amount === 0) {
         const { [party]: _, ...rest } = balances;
         onBalanceChange(rest);
@@ -58,15 +52,20 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
   }
 
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-6">
-      <h3 className="text-xl font-bold text-slate-100 mb-4">ورود مانده نهایی حساب‌ها (اختیاری)</h3>
-       <p className="text-sm text-slate-400 mb-6">با ورود مانده نهایی هر حساب، یک صورت مغایرت استاندارد و کامل در بخش چاپ ایجاد خواهد شد.</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
+    <div className="w-full">
+      <div className="flex items-center gap-3 mb-4 border-b border-slate-700/50 pb-3">
+          <div className="w-1 h-6 bg-cyan-500 rounded-full"></div>
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-200 uppercase tracking-wider">مانده نهایی حساب‌ها</h3>
+            <p className="text-[10px] text-slate-500 mt-0.5">جهت ایجاد صورت مغایرت استاندارد (اختیاری)</p>
+          </div>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Party A Input */}
-        <div>
-          <label className="block text-sm font-medium text-slate-300 mb-2">
-            مانده نهایی برای <span className="font-semibold text-cyan-400">{fileAName}</span>
+        <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 hover:border-slate-600 transition-colors">
+          <label className="block text-xs font-bold text-slate-400 mb-2 truncate">
+            {fileAName}
           </label>
           <div className="flex gap-2">
             <input
@@ -74,14 +73,14 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
               id="balanceA_amount"
               value={formatNumber(balances.balanceA?.amount)}
               onChange={(e) => handleBalanceChange('balanceA', 'amount', e.target.value)}
-              className="w-full bg-slate-700 border border-slate-600 rounded-md px-3 py-2 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-              placeholder="مبلغ مانده"
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 text-sm font-mono"
+              placeholder="0"
             />
             <select
               id="balanceA_type"
               value={balances.balanceA?.type || 'debit'}
               onChange={(e) => handleBalanceChange('balanceA', 'type', e.target.value)}
-              className="bg-slate-700 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500"
+              className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white text-xs focus:ring-1 focus:ring-cyan-500 outline-none"
             >
               <option value="debit">بدهکار</option>
               <option value="credit">بستانکار</option>
@@ -90,9 +89,9 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
         </div>
         
         {/* Party B Input */}
-        <div>
-          <label className="block text-sm font-medium text-slate-300 mb-2">
-            مانده نهایی برای <span className="font-semibold text-cyan-400">{fileBName}</span>
+        <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 hover:border-slate-600 transition-colors">
+          <label className="block text-xs font-bold text-slate-400 mb-2 truncate">
+            {fileBName}
           </label>
           <div className="flex gap-2">
              <input
@@ -100,14 +99,14 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({ balances, onBalanceC
               id="balanceB_amount"
               value={formatNumber(balances.balanceB?.amount)}
               onChange={(e) => handleBalanceChange('balanceB', 'amount', e.target.value)}
-              className="w-full bg-slate-700 border border-slate-600 rounded-md px-3 py-2 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-              placeholder="مبلغ مانده"
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 text-sm font-mono"
+              placeholder="0"
             />
             <select
               id="balanceB_type"
               value={balances.balanceB?.type || 'debit'}
               onChange={(e) => handleBalanceChange('balanceB', 'type', e.target.value)}
-              className="bg-slate-700 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500"
+              className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white text-xs focus:ring-1 focus:ring-cyan-500 outline-none"
             >
               <option value="debit">بدهکار</option>
               <option value="credit">بستانکار</option>

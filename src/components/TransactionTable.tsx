@@ -22,6 +22,7 @@ const TransactionRow: React.FC<{ transaction: Transaction, className?: string, s
     <tr className={className}>
         <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
         {showTracking && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
+        {/* CRITICAL: Use originalDate which is now guaranteed to be formatted correctly (1404/01/01) */}
         <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
         <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
@@ -53,8 +54,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   getAiSuggestion,
   groupingMode = 'monthly'
 }) => {
-  const [loadingAi, setLoadingAi] = useState<string | null>(null);
-  const [aiSuggestions, setAiSuggestions] = useState<{ [key: string]: (AISuggestion & { targetId: string }) | undefined }>({});
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Record<string, string>>({});
   
@@ -114,6 +113,11 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           if (m.type === 'one-to-one') {
               return matchFilter(m.a, 'a_') && matchFilter(m.b, 'b_');
           } else {
+              // For grouped, if any transaction in the group matches the filter criteria?
+              // Or should strictly all match? Usually "any" is better for searching.
+              // But strictly, we are filtering rows. 
+              // Let's require that the GROUP passes the filter. 
+              // A group passes if AT LEAST ONE of its transactions matches the filter for THAT SIDE.
               const matchA = m.a.some(t => matchFilter(t, 'a_'));
               const matchB = m.b.some(t => matchFilter(t, 'b_'));
               return matchA && matchB;
@@ -174,58 +178,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     return { debitA, creditA, debitB, creditB };
   }, [isUnmatched, filteredMatched]);
 
-
-  const handleAiSuggest = async (targetTransaction: Transaction) => {
-    if (!potentialMatches || !getAiSuggestion) return;
-    setLoadingAi(targetTransaction.id);
-    setAiSuggestions(prev => ({ ...prev, [targetTransaction.id]: undefined }));
-
-    try {
-      const suggestion = await getAiSuggestion(targetTransaction, potentialMatches);
-      if (suggestion && suggestion.bestMatchIndex !== -1) {
-        setAiSuggestions(prev => ({
-          ...prev,
-          [targetTransaction.id]: {
-            ...suggestion,
-            targetId: potentialMatches[suggestion.bestMatchIndex].id
-          }
-        }));
-      } else {
-        setAiSuggestions(prev => ({
-          ...prev,
-          [targetTransaction.id]: {
-            bestMatchIndex: -1,
-            confidence: 'Low',
-            reasoning: 'هیچ مورد مشابهی یافت نشد.',
-            targetId: ''
-          }
-        }));
-      }
-    } catch (error) {
-      console.error("AI Suggestion Error:", error);
-      setAiSuggestions(prev => ({
-        ...prev,
-        [targetTransaction.id]: {
-          bestMatchIndex: -1,
-          confidence: 'Low',
-          reasoning: 'خطا در ارتباط با سرویس هوش مصنوعی.',
-          targetId: ''
-        }
-      }));
-    } finally {
-      setLoadingAi(null);
-    }
-  };
-
-  const getConfidenceClass = (confidence: 'High' | 'Medium' | 'Low') => {
-    switch (confidence) {
-      case 'High': return 'bg-green-500/20 text-green-300';
-      case 'Medium': return 'bg-yellow-500/20 text-yellow-300';
-      case 'Low': return 'bg-red-500/20 text-red-300';
-      default: return 'bg-slate-600';
-    }
-  }
-
   // --- Rendering Rows with Daily Grouping Support ---
   
   const renderRows = () => {
@@ -250,7 +202,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               <React.Fragment key={date}>
                   {/* Daily Header Separator */}
                   <tr className="bg-slate-900/80 sticky top-[72px] z-10 border-b border-cyan-500/30">
-                      <td colSpan={hasTrackingData ? 8 : 7} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest">
+                      <td colSpan={hasTrackingData ? 7 : 6} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest">
                           {date}
                       </td>
                   </tr>
@@ -264,9 +216,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
 
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
-    const suggestion = aiSuggestions[transaction.id];
-    const isSuggestedMatch = Object.keys(aiSuggestions).some(key => aiSuggestions[key]?.targetId === transaction.id);
-    const rowClass = isSuggestedMatch ? 'bg-cyan-900/50' : (index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50');
+    const rowClass = index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50';
     
     return (
       <React.Fragment key={transaction.id}>
@@ -277,28 +227,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
           <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
           <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-          <td className="p-3 text-center">
-            <button
-              onClick={() => handleAiSuggest(transaction)}
-              disabled={!!loadingAi}
-              className="p-2 bg-slate-700 rounded-full hover:bg-cyan-600 transition-colors disabled:opacity-50"
-            >
-              {loadingAi === transaction.id ? <Spinner /> : <WandIcon className="w-4 h-4" />}
-            </button>
-          </td>
         </tr>
-        {suggestion && (
-          <tr className={rowClass}>
-            <td colSpan={hasTrackingData ? 7 : 6} className="p-3">
-              <div className={`flex items-start gap-3 p-3 rounded-md border-l-4 ${getConfidenceClass(suggestion.confidence).replace('bg-', 'border-')}`}>
-                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getConfidenceClass(suggestion.confidence)}`}>
-                  اطمینان {suggestion.confidence === 'High' ? 'بالا' : suggestion.confidence === 'Medium' ? 'متوسط' : 'پایین'}
-                </span>
-                <p className="text-sm text-slate-300">{suggestion.reasoning}</p>
-              </div>
-            </td>
-          </tr>
-        )}
       </React.Fragment>
     );
   };
@@ -409,7 +338,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     بستانکار
                     <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
                 </th>
-                <th className="p-3 text-sm font-semibold text-center w-16 sticky top-0 bg-slate-700 z-20">AI</th>
                 </tr>
 
                 {/* 2. Dynamic Totals Row (Sticky below Header) */}
@@ -423,7 +351,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td className="p-2 text-xs font-mono font-bold text-sky-400">
                         {currencyFormatter.format(totals.totalCredit)}
                     </td>
-                    <td></td>
                 </tr>
             </>
           ) : (
