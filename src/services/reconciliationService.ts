@@ -3,6 +3,7 @@ import type { Transaction, ReconciliationResult, Match, ReconciliationOptions, G
 
 const TOLERANCE = 0.5; // Tolerance for float discrepancies
 
+// Convert amount to integer cents/rials to avoid float issues
 const toInt = (amount: number) => Math.round(Math.abs(amount) * 100);
 
 const dateDiffInDays = (date1: Date, date2: Date): number => {
@@ -48,11 +49,10 @@ export const reconcileTransactions = (
           if (candidates) {
               const matchA = candidates.find(c => isAvailA(c));
               if (matchA) {
-                  // Only match if amounts are "similar" (or ignore amount if tracking is absolute authority? Usually amounts should match)
-                  // Let's enforce amount check loosely
+                  // Loosely enforce amount check for tracking matches
                   const amountA = matchA.debit || matchA.credit;
                   const amountB = tB.debit || tB.credit;
-                  if (Math.abs(amountA - amountB) < 1000) { // 1000 Rial tolerance for tracking match
+                  if (Math.abs(amountA - amountB) < 1000) { // 1000 tolerance
                       matched.push({ type: 'one-to-one', a: matchA, b: tB });
                       matchedIdsA.add(matchA.id);
                       matchedIdsB.add(tB.id);
@@ -88,13 +88,23 @@ export const reconcileTransactions = (
   sortCandidates(mapA_Debit);
   sortCandidates(mapA_Credit);
 
+  // Helper to get candidates with fuzzy tolerance (+/- 1 unit)
+  const getCandidates = (map: Map<number, Transaction[]>, val: number): Transaction[] => {
+      const list: Transaction[] = [];
+      if (map.has(val)) list.push(...map.get(val)!);
+      // Check neighbors for floating point rounding differences
+      if (map.has(val - 1)) list.push(...map.get(val - 1)!);
+      if (map.has(val + 1)) list.push(...map.get(val + 1)!);
+      return list;
+  };
+
   // --- PHASE 2: Main Matching Loop ---
   const sortedB = [...transactionsB].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   for (const tB of sortedB) {
       if (!isAvailB(tB)) continue;
 
-      let candidates: Transaction[] | undefined;
+      let candidates: Transaction[] = [];
       let searchAmountInt = 0;
 
       // CROSS MODE:
@@ -104,19 +114,19 @@ export const reconcileTransactions = (
       if (options.matchType === 'cross') {
           if (tB.debit > TOLERANCE) {
               searchAmountInt = toInt(tB.debit);
-              candidates = mapA_Credit.get(searchAmountInt); 
+              candidates = getCandidates(mapA_Credit, searchAmountInt);
           } else if (tB.credit > TOLERANCE) {
               searchAmountInt = toInt(tB.credit);
-              candidates = mapA_Debit.get(searchAmountInt);
+              candidates = getCandidates(mapA_Debit, searchAmountInt);
           }
       } else {
           // DIRECT MODE
           if (tB.debit > TOLERANCE) {
               searchAmountInt = toInt(tB.debit);
-              candidates = mapA_Debit.get(searchAmountInt);
+              candidates = getCandidates(mapA_Debit, searchAmountInt);
           } else if (tB.credit > TOLERANCE) {
               searchAmountInt = toInt(tB.credit);
-              candidates = mapA_Credit.get(searchAmountInt);
+              candidates = getCandidates(mapA_Credit, searchAmountInt);
           }
       }
 
