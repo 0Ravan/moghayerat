@@ -310,19 +310,19 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       {tableName && <h3 className="text-lg font-semibold mb-4">{tableName}</h3>}
       <table className="w-full text-right table-fixed">
         <thead className="bg-slate-700/50">
-          <tr>
-            {isUnmatched ? (
-              <>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-16">ردیف</th>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
-                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
-                <th className="p-3 text-sm font-semibold text-slate-300 text-center w-16">AI</th>
-              </>
-            ) : (
-              <>
+          {isUnmatched ? (
+            <tr>
+              <th className="p-3 text-sm font-semibold text-slate-300 w-16">ردیف</th>
+              {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
+              <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
+              <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
+              <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
+              <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
+              <th className="p-3 text-sm font-semibold text-slate-300 text-center w-16">AI</th>
+            </tr>
+          ) : (
+            <>
+              <tr>
                 <th colSpan={colCountA} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileAName}</th>
                 <th className="w-px bg-slate-900 border-b border-slate-600"></th>
                 <th colSpan={colCountB} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileBName}</th>
@@ -340,8 +340,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                 <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
                 <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
               </tr>
-            )}
-          </tr>
+            </>
+          )}
         </thead>
         <tbody>
           {isUnmatched ? (
