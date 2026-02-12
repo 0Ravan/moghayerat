@@ -91,6 +91,14 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }
 
     const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] }; // Global RTL setting attempt
+
+    // Helper to enforce RTL on a worksheet
+    const setRTL = (ws: any) => {
+        if (!ws['!views']) ws['!views'] = [];
+        ws['!views'].push({ rightToLeft: true });
+        return ws;
+    };
 
     // 1. Matched Items - ALL (Mirror View)
     const matchedSheetData: any[][] = [];
@@ -120,9 +128,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     });
 
     // Add Matched Sheet
-    const wsMatched = XLSX.utils.aoa_to_sheet(matchedSheetData);
-    if (!wsMatched['!views']) wsMatched['!views'] = [];
-    wsMatched['!views'].push({ rightToLeft: true });
+    let wsMatched = XLSX.utils.aoa_to_sheet(matchedSheetData);
+    wsMatched = setRTL(wsMatched);
     wsMatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
     XLSX.utils.book_append_sheet(wb, wsMatched, "لیست کامل موارد منطبق");
 
@@ -142,9 +149,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }
 
     // Add Unmatched Sheet
-    const wsUnmatched = XLSX.utils.aoa_to_sheet(unmatchedSheetData);
-    if (!wsUnmatched['!views']) wsUnmatched['!views'] = [];
-    wsUnmatched['!views'].push({ rightToLeft: true });
+    let wsUnmatched = XLSX.utils.aoa_to_sheet(unmatchedSheetData);
+    wsUnmatched = setRTL(wsUnmatched);
     wsUnmatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
     XLSX.utils.book_append_sheet(wb, wsUnmatched, "لیست کامل مغایرت‌ها");
 
@@ -193,11 +199,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                  });
             }
 
-            const ws = XLSX.utils.aoa_to_sheet(sheetData);
-            
-            // Set worksheet to Right-to-Left (RTL)
-            if (!ws['!views']) ws['!views'] = [];
-            ws['!views'].push({ rightToLeft: true });
+            let ws = XLSX.utils.aoa_to_sheet(sheetData);
+            ws = setRTL(ws);
 
             // Set column widths
             ws['!cols'] = [

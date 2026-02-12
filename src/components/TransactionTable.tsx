@@ -1,8 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import type { Transaction, Match, AISuggestion } from '../types';
-import { Spinner } from './Spinner';
-import { WandIcon } from './Icons';
+import type { Transaction, Match } from '../types';
 
 interface TransactionTableProps {
   matchedData?: Match[];
@@ -12,7 +10,6 @@ interface TransactionTableProps {
   fileAName?: string;
   fileBName?: string;
   potentialMatches?: Transaction[]; // Used as 'Side B' data in comparison mode
-  getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
   groupingMode?: 'monthly' | 'daily';
   comparisonMode?: boolean; // New prop for Side-by-Side Unmatched view
 }
@@ -54,14 +51,11 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   fileAName,
   fileBName,
   potentialMatches,
-  getAiSuggestion,
   groupingMode = 'monthly',
   comparisonMode = false
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const [loadingAi, setLoadingAi] = useState<string | null>(null);
-  const [aiSuggestions, setAiSuggestions] = useState<{ [key: string]: (AISuggestion & { targetId: string }) | undefined }>({});
   
   const hasTrackingData = useMemo(() => {
     if (comparisonMode) {
@@ -90,39 +84,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
   const updateFilter = (key: string, value: string) => {
       setFilters(prev => ({ ...prev, [key]: value }));
-  };
-
-  const handleAiSuggest = async (targetTransaction: Transaction) => {
-    if (!potentialMatches || !getAiSuggestion) return;
-    setLoadingAi(targetTransaction.id);
-    setAiSuggestions(prev => ({ ...prev, [targetTransaction.id]: undefined }));
-
-    try {
-      const suggestion = await getAiSuggestion(targetTransaction, potentialMatches);
-      if (suggestion && suggestion.bestMatchIndex !== -1) {
-        setAiSuggestions(prev => ({
-          ...prev,
-          [targetTransaction.id]: {
-            ...suggestion,
-            targetId: potentialMatches[suggestion.bestMatchIndex].id
-          }
-        }));
-      } else {
-        setAiSuggestions(prev => ({
-          ...prev,
-          [targetTransaction.id]: {
-            bestMatchIndex: -1,
-            confidence: 'Low',
-            reasoning: 'هیچ مورد مشابهی یافت نشد.',
-            targetId: ''
-          }
-        }));
-      }
-    } catch (error) {
-      console.error("AI Suggestion Error:", error);
-    } finally {
-      setLoadingAi(null);
-    }
   };
 
   const matchFilter = (t: Transaction, prefix: string = '') => {
@@ -215,7 +176,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   // --- Matched Totals (Split A/B) ---
   const matchedTotals = useMemo(() => {
     if (isUnmatched && !comparisonMode) return null;
-    // If comparison mode, we already calculated above, but this structure expects the same as matched
     if (comparisonMode) return null; // Handled separately in render
 
     let debitA = 0, creditA = 0, debitB = 0, creditB = 0;
@@ -232,55 +192,19 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     return { debitA, creditA, debitB, creditB };
   }, [isUnmatched, filteredMatched, comparisonMode]);
 
-  const getConfidenceClass = (confidence: 'High' | 'Medium' | 'Low') => {
-    switch (confidence) {
-      case 'High': return 'bg-green-500/20 text-green-300 border-green-500/50';
-      case 'Medium': return 'bg-yellow-500/20 text-yellow-300 border-yellow-500/50';
-      case 'Low': return 'bg-red-500/20 text-red-300 border-red-500/50';
-      default: return 'bg-slate-600';
-    }
-  }
-
   // --- Helper: Render Unmatched Row ---
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
-    const suggestion = aiSuggestions[transaction.id];
-    const isSuggestedMatch = Object.keys(aiSuggestions).some(key => aiSuggestions[key]?.targetId === transaction.id);
-    const rowClass = isSuggestedMatch ? 'bg-cyan-900/50' : (index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50');
-    const colSpan = hasTrackingData ? 7 : 6;
+    const rowClass = index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50';
 
     return (
-      <React.Fragment key={transaction.id}>
-        <tr className={rowClass}>
-          <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
-          {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
-          <td className="p-3 text-sm text-slate-200 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-          <td className="p-3 text-center">
-            <button
-              onClick={() => handleAiSuggest(transaction)}
-              disabled={!!loadingAi}
-              className="p-1.5 bg-slate-700/50 rounded-full hover:bg-cyan-600 hover:text-white text-cyan-400 transition-colors disabled:opacity-50"
-              title="پیشنهاد هوشمند"
-            >
-              {loadingAi === transaction.id ? <Spinner /> : <WandIcon className="w-4 h-4" />}
-            </button>
-          </td>
-        </tr>
-         {suggestion && (
-          <tr className={rowClass}>
-            <td colSpan={colSpan} className="p-3">
-              <div className={`flex items-start gap-3 p-3 rounded-md border-r-4 ${getConfidenceClass(suggestion.confidence)} bg-opacity-10`}>
-                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getConfidenceClass(suggestion.confidence)}`}>
-                  {suggestion.confidence === 'High' ? 'اطمینان بالا' : suggestion.confidence === 'Medium' ? 'اطمینان متوسط' : 'اطمینان پایین'}
-                </span>
-                <p className="text-xs text-slate-300 leading-relaxed">{suggestion.reasoning}</p>
-              </div>
-            </td>
-          </tr>
-        )}
-      </React.Fragment>
+      <tr key={transaction.id} className={rowClass}>
+        <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
+        {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
+        <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
+        <td className="p-3 text-sm text-slate-200 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
+        <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+        <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+      </tr>
     );
   };
   
@@ -456,9 +380,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     بستانکار
                     <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
                 </th>
-                 <th className="p-3 text-sm font-semibold w-16 text-center sticky top-0 bg-slate-700 z-20">
-                    AI
-                </th>
                 </tr>
                 {/* Unmatched Totals Row */}
                 <tr className="bg-slate-800 border-b border-slate-600 shadow-md sticky top-[72px] z-20">
@@ -471,7 +392,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td className="p-2 text-xs font-mono font-bold text-sky-400">
                         {currencyFormatter.format(totals.totalCredit)}
                     </td>
-                     <td className="p-2"></td>
                 </tr>
             </>
           ) : (
@@ -504,7 +424,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                    Object.keys(filteredUnmatched.reduce((acc, t) => ({...acc, [t.originalDate]: 1}), {})).sort().map(date => (
                       <React.Fragment key={date}>
                           <tr className="bg-slate-900 sticky top-[108px] z-10 border-b border-cyan-500/30">
-                              <td colSpan={hasTrackingData ? 7 : 6} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest bg-slate-900 shadow-sm">
+                              <td colSpan={hasTrackingData ? 6 : 5} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest bg-slate-900 shadow-sm">
                                   {date}
                               </td>
                           </tr>
