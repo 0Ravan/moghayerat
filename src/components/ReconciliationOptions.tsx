@@ -5,10 +5,10 @@ import type { ReconciliationOptions as ReconOptionsType } from '../types';
 interface ReconciliationOptionsProps {
   options: ReconOptionsType;
   onOptionsChange: (options: ReconOptionsType) => void;
-  onApply?: () => void;
+  onApply?: () => void; // Kept in interface but unused in rendering now
 }
 
-export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ options, onOptionsChange, onApply }) => {
+export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ options, onOptionsChange }) => {
   const handleOptionChange = (field: keyof ReconOptionsType, value: any) => {
     onOptionsChange({ ...options, [field]: value });
   };
@@ -17,14 +17,6 @@ export const ReconciliationOptions: React.FC<ReconciliationOptionsProps> = ({ op
     <div className="flex flex-col gap-5">
         <div className="flex items-center justify-between pb-2 border-b border-white/5">
              <h3 className="text-xs font-extrabold text-stone-300 uppercase tracking-wider">پارامترهای مغایرت‌گیری</h3>
-             {onApply && (
-                <button 
-                onClick={onApply}
-                className="text-[10px] bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded border border-rose-500/20 hover:bg-rose-500/20 transition-colors"
-                >
-                اعمال مجدد
-                </button>
-            )}
         </div>
         
         {/* Logic Type */}

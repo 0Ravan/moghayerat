@@ -161,12 +161,14 @@ export default function App() {
 
 
   const handleReset = () => {
-    setFileA(null);
-    setFileB(null);
-    setResults(null);
-    setReconOptions(initialReconOptions);
-    setBalances({});
-    setIsSidebarOpen(false); // Reset sidebar state
+    if (window.confirm("آیا مطمئن هستید که می‌خواهید فرآیند را از ابتدا شروع کنید؟ تمام اطلاعات فعلی حذف خواهد شد.")) {
+        setFileA(null);
+        setFileB(null);
+        setResults(null);
+        setReconOptions(initialReconOptions);
+        setBalances({});
+        setIsSidebarOpen(false); 
+    }
   };
 
   return (
@@ -329,7 +331,6 @@ export default function App() {
                         <ReconciliationOptions 
                             options={reconOptions}
                             onOptionsChange={setReconOptions}
-                            onApply={results ? handleReconcile : undefined}
                         />
                     </div>
 
@@ -346,6 +347,15 @@ export default function App() {
                             </button>
                         )}
                         
+                        {results && (
+                             <button 
+                                onClick={handleReconcile}
+                                className="w-full py-3 bg-cyan-800 hover:bg-cyan-700 text-white rounded-xl shadow-[0_0_15px_rgba(8,145,178,0.3)] transition-all font-bold text-xs"
+                            >
+                                اعمال مجدد تنظیمات
+                            </button>
+                        )}
+
                         {filesLoaded && (
                             <button onClick={handleReset} className="w-full py-3 bg-[#1a1010] hover:bg-red-500/10 text-stone-400 hover:text-red-400 border border-white/5 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs whitespace-nowrap">
                                 شروع مجدد / بارگذاری فایل جدید

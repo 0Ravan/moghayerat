@@ -12,7 +12,7 @@ declare global {
     }
 }
 
-type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB';
+type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB' | 'unmatchedMirror';
 
 interface ResultsDisplayProps {
   results: ReconciliationResult;
@@ -57,6 +57,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       if (activeTab === 'matched') {
           return results.matched.flatMap(m => m.type === 'one-to-one' ? [m.a] : m.a);
       }
+      if (activeTab === 'unmatchedMirror') {
+          return [...results.unmatchedA, ...results.unmatchedB]; // Just for month filtering purpose
+      }
       return [];
   }, [activeTab, results, allRowsA, allRowsB]);
 
@@ -90,10 +93,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   };
 
   const getTabClass = (tabName: Tab) => 
-    `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 ${
+    `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 whitespace-nowrap ${
       activeTab === tabName 
-        ? 'bg-slate-800 text-cyan-400 border-b-2 border-cyan-400' 
-        : 'text-slate-400 hover:bg-slate-800'
+        ? 'bg-[#3d1f2b] text-rose-300 border-b-2 border-rose-500 shadow-inner' 
+        : 'text-slate-400 hover:bg-[#3d1f2b]/50'
     }`;
 
   const handleExportToExcel = () => {
@@ -250,10 +253,11 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   return (
     <>
-      <div className="bg-slate-800 rounded-lg p-1 sm:p-2">
-        <div className="flex flex-wrap border-b border-slate-700 mb-4 justify-between items-center gap-2">
+      {/* Background set to Liver/Eggplant gradient */}
+      <div className="bg-gradient-to-b from-[#3d1f2b] to-[#1f1020] rounded-lg p-1 sm:p-2 border border-rose-900/30 shadow-2xl">
+        <div className="flex flex-wrap border-b border-rose-900/50 mb-4 justify-between items-center gap-2">
             {/* Tabs */}
-            <div className="flex overflow-x-auto">
+            <div className="flex overflow-x-auto custom-scrollbar pb-1">
                 <button className={getTabClass('unmatchedA')} onClick={() => setActiveTab('unmatchedA')}>
                 مغایرت {companyName} ({results.unmatchedA.length})
                 </button>
@@ -262,6 +266,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </button>
                 <button className={getTabClass('matched')} onClick={() => setActiveTab('matched')}>
                 موارد منطبق ({results.matched.length})
+                </button>
+                <button className={getTabClass('unmatchedMirror')} onClick={() => setActiveTab('unmatchedMirror')}>
+                نمای کلی مغایرت (آینه‌ای)
                 </button>
                 <button className={getTabClass('allA')} onClick={() => setActiveTab('allA')}>
                 کل {companyName}
@@ -274,16 +281,16 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             {/* Action Buttons */}
             <div className="p-2 flex gap-2 items-center flex-wrap">
                 {/* Grouping Toggle */}
-                <div className="flex items-center bg-slate-900 rounded-lg p-1 mr-2 border border-slate-700">
+                <div className="flex items-center bg-[#2d1b36] rounded-lg p-1 mr-2 border border-rose-900/50">
                     <button 
                         onClick={() => setLocalGroupingMode('monthly')}
-                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'monthly' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'monthly' ? 'bg-[#5c2c2c] text-white' : 'text-slate-400 hover:text-white'}`}
                     >
                         عادی
                     </button>
                     <button 
                         onClick={() => setLocalGroupingMode('daily')}
-                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'daily' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'daily' ? 'bg-[#5c2c2c] text-white' : 'text-slate-400 hover:text-white'}`}
                     >
                         روزانه
                     </button>
@@ -299,13 +306,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </button>
                 <button 
                     onClick={handleExportToExcel}
-                    className="px-3 py-1.5 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200 text-xs font-semibold"
+                    className="px-3 py-1.5 bg-emerald-700 text-white rounded-md hover:bg-emerald-600 transition-colors duration-200 text-xs font-semibold"
                 >
                     خروجی اکسل
                 </button>
                 <button 
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="px-3 py-1.5 bg-sky-600 text-white rounded-md hover:bg-sky-700 transition-colors duration-200 text-xs font-semibold"
+                    className="px-3 py-1.5 bg-sky-700 text-white rounded-md hover:bg-sky-600 transition-colors duration-200 text-xs font-semibold"
                 >
                     چاپ
                 </button>
@@ -314,11 +321,11 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         
         {/* Monthly Filter Bar */}
         {availableMonths.length > 0 && (
-            <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-slate-900/50 rounded-lg">
-                <span className="text-xs text-slate-500 font-bold ml-2">فیلتر ماه:</span>
+            <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#2d1b36] rounded-lg border border-rose-900/30">
+                <span className="text-xs text-rose-300 font-bold ml-2">فیلتر ماه:</span>
                 <button 
                     onClick={() => setSelectedMonth('all')}
-                    className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === 'all' ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' : 'border-slate-700 text-slate-400 hover:bg-slate-800'}`}
+                    className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === 'all' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300' : 'border-slate-700 text-slate-400 hover:bg-[#3d1f2b]'}`}
                 >
                     کل دوره
                 </button>
@@ -326,7 +333,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <button
                         key={m}
                         onClick={() => setSelectedMonth(m)}
-                        className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === m ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' : 'border-slate-700 text-slate-400 hover:bg-slate-800'}`}
+                        className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === m ? 'bg-rose-500/20 border-rose-500/50 text-rose-300' : 'border-slate-700 text-slate-400 hover:bg-[#3d1f2b]'}`}
                     >
                         {PERSIAN_MONTHS[m - 1]}
                     </button>
@@ -359,6 +366,17 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${counterpartyName}`}
               groupingMode={localGroupingMode}
+            />
+          )}
+          {activeTab === 'unmatchedMirror' && (
+            <TransactionTable
+                unmatchedData={filterByMonth(results.unmatchedA)} // Passed for compatibility, actual render handles B
+                unmatchedDataB={filterByMonth(results.unmatchedB)}
+                isMirrorView
+                tableName="نمای کلی مغایرت (اقلام باز طرفین)"
+                fileAName={companyName}
+                fileBName={counterpartyName}
+                groupingMode={localGroupingMode}
             />
           )}
           {activeTab === 'allA' && (
