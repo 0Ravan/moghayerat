@@ -12,7 +12,7 @@ declare global {
     }
 }
 
-type Tab = 'matched' | 'unmatchedA' | 'unmatchedB';
+type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB';
 
 interface ResultsDisplayProps {
   results: ReconciliationResult;
@@ -22,29 +22,36 @@ interface ResultsDisplayProps {
   onAdvancedReconcile: () => void;
   isAdvancedReconciling: boolean;
   groupingMode?: 'monthly' | 'daily';
+  allRowsA: Transaction[];
+  allRowsB: Transaction[];
 }
 
-export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileAName, fileBName, getAiSuggestion, onAdvancedReconcile, isAdvancedReconciling, groupingMode = 'monthly' }) => {
+export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
+    results, 
+    fileAName, 
+    fileBName, 
+    getAiSuggestion, 
+    onAdvancedReconcile, 
+    isAdvancedReconciling, 
+    groupingMode = 'monthly',
+    allRowsA,
+    allRowsB
+}) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
 
-  const getTabClass = (tabName: Tab) => 
-    `px-4 py-3 text-sm font-bold transition-all duration-300 border-b-2 flex items-center gap-2 ${
-      activeTab === tabName 
-        ? 'text-cyan-400 border-cyan-400 bg-slate-800/50' 
-        : 'text-slate-500 border-transparent hover:text-slate-300 hover:bg-slate-800/30'
-    }`;
-
   const currentTabTransactions = useMemo(() => {
       if (activeTab === 'unmatchedA') return results.unmatchedA;
       if (activeTab === 'unmatchedB') return results.unmatchedB;
+      if (activeTab === 'allA') return allRowsA;
+      if (activeTab === 'allB') return allRowsB;
       if (activeTab === 'matched') {
           return results.matched.flatMap(m => m.type === 'one-to-one' ? [m.a] : m.a);
       }
       return [];
-  }, [activeTab, results]);
+  }, [activeTab, results, allRowsA, allRowsB]);
 
   const availableMonths = useMemo(() => {
     const months = new Set<number>();
@@ -144,15 +151,22 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
       <div className="bg-slate-900/80 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl overflow-hidden">
         <div className="bg-slate-950/50 p-2 border-b border-slate-800 flex flex-wrap justify-between items-center gap-4">
             {/* Main Tabs */}
-            <div className="flex bg-slate-900 rounded-lg p-1 gap-1">
-                <button className={`px-4 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedA' ? 'bg-rose-500/20 text-rose-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedA')}>
-                    مغایرت {fileAName} <span className="mr-2 bg-rose-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedA.length}</span>
+            <div className="flex bg-slate-900 rounded-lg p-1 gap-1 flex-wrap">
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedA' ? 'bg-rose-500/20 text-rose-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedA')}>
+                    مغایرت {fileAName} <span className="mr-1 bg-rose-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedA.length}</span>
                 </button>
-                <button className={`px-4 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedB' ? 'bg-orange-500/20 text-orange-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedB')}>
-                    مغایرت {fileBName} <span className="mr-2 bg-orange-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedB.length}</span>
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedB' ? 'bg-orange-500/20 text-orange-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedB')}>
+                    مغایرت {fileBName} <span className="mr-1 bg-orange-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedB.length}</span>
                 </button>
-                <button className={`px-4 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'matched' ? 'bg-emerald-500/20 text-emerald-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('matched')}>
-                    موارد منطبق <span className="mr-2 bg-emerald-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.matched.length}</span>
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'matched' ? 'bg-emerald-500/20 text-emerald-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('matched')}>
+                    موارد منطبق <span className="mr-1 bg-emerald-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.matched.length}</span>
+                </button>
+                <div className="w-px h-6 bg-slate-700 mx-1"></div>
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'allA' ? 'bg-blue-500/20 text-blue-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('allA')}>
+                    دفتر کامل {fileAName}
+                </button>
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'allB' ? 'bg-blue-500/20 text-blue-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('allB')}>
+                    دفتر کامل {fileBName}
                 </button>
             </div>
             
@@ -226,7 +240,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
-              // Removed getAiSuggestion prop
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
               groupingMode={groupingMode}
@@ -236,9 +249,24 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ results, fileANa
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
-              // Removed getAiSuggestion prop
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
+              groupingMode={groupingMode}
+            />
+          )}
+          {activeTab === 'allA' && (
+            <TransactionTable
+              unmatchedData={filterByMonth(allRowsA)}
+              isUnmatched
+              tableName={`کل گردش: ${fileAName}`}
+              groupingMode={groupingMode}
+            />
+          )}
+          {activeTab === 'allB' && (
+            <TransactionTable
+              unmatchedData={filterByMonth(allRowsB)}
+              isUnmatched
+              tableName={`کل گردش: ${fileBName}`}
               groupingMode={groupingMode}
             />
           )}

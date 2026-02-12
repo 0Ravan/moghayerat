@@ -73,6 +73,33 @@ export default function App() {
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
 
+  // Helper to calculate balance: Sum(Debit) - Sum(Credit)
+  const calculateBalance = (data: Transaction[]) => {
+      let totalDebit = 0;
+      let totalCredit = 0;
+      data.forEach(t => {
+          totalDebit += t.debit;
+          totalCredit += t.credit;
+      });
+      const diff = totalDebit - totalCredit;
+      return {
+          amount: Math.abs(diff),
+          type: diff >= 0 ? 'debit' as const : 'credit' as const
+      };
+  };
+
+  const handleFileA = (name: string, data: Transaction[]) => {
+      setFileA({ name, data });
+      const bal = calculateBalance(data);
+      setBalances(prev => ({ ...prev, balanceA: bal }));
+  };
+
+  const handleFileB = (name: string, data: Transaction[]) => {
+      setFileB({ name, data });
+      const bal = calculateBalance(data);
+      setBalances(prev => ({ ...prev, balanceB: bal }));
+  };
+
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
@@ -163,18 +190,18 @@ export default function App() {
                                 <FileUpload 
                                     id="file-a" 
                                     title="فایل اول (مرجع)" 
-                                    onFileParsed={(name, data) => setFileA({ name, data })}
+                                    onFileParsed={handleFileA}
                                     fileData={fileA}
-                                    onClear={() => setFileA(null)}
+                                    onClear={() => { setFileA(null); setBalances(b => ({...b, balanceA: undefined})); }}
                                 />
                             </div>
                             <div className="w-full">
                                 <FileUpload 
                                     id="file-b" 
                                     title="فایل دوم (دفاتر)" 
-                                    onFileParsed={(name, data) => setFileB({ name, data })}
+                                    onFileParsed={handleFileB}
                                     fileData={fileB}
-                                    onClear={() => setFileB(null)}
+                                    onClear={() => { setFileB(null); setBalances(b => ({...b, balanceB: undefined})); }}
                                 />
                             </div>
                         </div>
@@ -205,6 +232,8 @@ export default function App() {
                             onAdvancedReconcile={handleAdvancedReconcile}
                             isAdvancedReconciling={isAdvancedReconciling}
                             groupingMode={reconOptions.groupingMode}
+                            allRowsA={fileA?.data || []}
+                            allRowsB={fileB?.data || []}
                         />
                     </div>
                 )}
