@@ -12,7 +12,7 @@ declare global {
     }
 }
 
-type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB';
+type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB' | 'mirror_unmatched';
 
 interface ResultsDisplayProps {
   results: ReconciliationResult;
@@ -50,6 +50,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       if (activeTab === 'matched') {
           return results.matched.flatMap(m => m.type === 'one-to-one' ? [m.a] : m.a);
       }
+      if (activeTab === 'mirror_unmatched') return []; // Handled by comparisonMode
       return [];
   }, [activeTab, results, allRowsA, allRowsB]);
 
@@ -91,6 +92,64 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
     const wb = XLSX.utils.book_new();
 
+    // 1. Matched Items - ALL (Mirror View)
+    const matchedSheetData: any[][] = [];
+    matchedSheetData.push([`موارد منطبق (کلی) - ${fileAName}`, '', '', '', '', '', `موارد منطبق (کلی) - ${fileBName}`, '', '', '', '']);
+    matchedSheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', '|', 'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
+
+    results.matched.forEach(m => {
+        if (m.type === 'one-to-one') {
+            matchedSheetData.push([
+                m.a.row, m.a.tracking||'', m.a.originalDate, m.a.description, m.a.debit, m.a.credit, '|',
+                m.b.row, m.b.tracking||'', m.b.originalDate, m.b.description, m.b.debit, m.b.credit
+            ]);
+        } else {
+             // For groups, list Side A, then Side B (simplified)
+            const sideA = m.a;
+            const sideB = m.b;
+            const maxLen = Math.max(sideA.length, sideB.length);
+            for(let i=0; i<maxLen; i++) {
+                const rowA = sideA[i] || {} as Partial<Transaction>;
+                const rowB = sideB[i] || {} as Partial<Transaction>;
+                matchedSheetData.push([
+                    rowA.row||'', rowA.tracking||'', rowA.originalDate||'', rowA.description||'', rowA.debit||'', rowA.credit||'', '|',
+                    rowB.row||'', rowB.tracking||'', rowB.originalDate||'', rowB.description||'', rowB.debit||'', rowB.credit||''
+                ]);
+            }
+        }
+    });
+
+    // Add Matched Sheet
+    const wsMatched = XLSX.utils.aoa_to_sheet(matchedSheetData);
+    if (!wsMatched['!views']) wsMatched['!views'] = [];
+    wsMatched['!views'].push({ rightToLeft: true });
+    wsMatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
+    XLSX.utils.book_append_sheet(wb, wsMatched, "لیست کامل موارد منطبق");
+
+    // 2. Unmatched Items - ALL (Mirror View)
+    const unmatchedSheetData: any[][] = [];
+    unmatchedSheetData.push([`مغایرت‌های ${fileAName}`, '', '', '', '', '', `مغایرت‌های ${fileBName}`, '', '', '', '']);
+    unmatchedSheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', '|', 'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
+
+    const maxUnmatched = Math.max(results.unmatchedA.length, results.unmatchedB.length);
+    for(let i=0; i<maxUnmatched; i++) {
+        const rowA = results.unmatchedA[i] || {} as Partial<Transaction>;
+        const rowB = results.unmatchedB[i] || {} as Partial<Transaction>;
+         unmatchedSheetData.push([
+            rowA.row||'', rowA.tracking||'', rowA.originalDate||'', rowA.description||'', rowA.debit||'', rowA.credit||'', '|',
+            rowB.row||'', rowB.tracking||'', rowB.originalDate||'', rowB.description||'', rowB.debit||'', rowB.credit||''
+        ]);
+    }
+
+    // Add Unmatched Sheet
+    const wsUnmatched = XLSX.utils.aoa_to_sheet(unmatchedSheetData);
+    if (!wsUnmatched['!views']) wsUnmatched['!views'] = [];
+    wsUnmatched['!views'].push({ rightToLeft: true });
+    wsUnmatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
+    XLSX.utils.book_append_sheet(wb, wsUnmatched, "لیست کامل مغایرت‌ها");
+
+
+    // 3. Existing Monthly Sheets Logic
     const processSide = (transactions: Transaction[], sideLabel: string) => {
         const months = [...new Set(transactions.map(t => t.monthIndex))].filter(m => m && m >=1 && m <=12).sort((a,b) => (a as number) - (b as number));
         
@@ -135,6 +194,21 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             }
 
             const ws = XLSX.utils.aoa_to_sheet(sheetData);
+            
+            // Set worksheet to Right-to-Left (RTL)
+            if (!ws['!views']) ws['!views'] = [];
+            ws['!views'].push({ rightToLeft: true });
+
+            // Set column widths
+            ws['!cols'] = [
+                { wch: 8 },  // Row
+                { wch: 15 }, // Tracking
+                { wch: 15 }, // Date
+                { wch: 40 }, // Desc
+                { wch: 15 }, // Debit
+                { wch: 15 }  // Credit
+            ];
+
             const sheetName = `${sideLabel}-${monthName}`.substring(0, 30);
             XLSX.utils.book_append_sheet(wb, ws, sheetName);
         });
@@ -143,7 +217,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     processSide(results.unmatchedA, "اول");
     processSide(results.unmatchedB, "دوم");
 
-    XLSX.writeFile(wb, "صورت_مغایرت_تفکیکی.xlsx");
+    XLSX.writeFile(wb, "صورت_مغایرت_جامع.xlsx");
   };
 
   return (
@@ -158,10 +232,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedB' ? 'bg-orange-500/20 text-orange-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedB')}>
                     مغایرت {fileBName} <span className="mr-1 bg-orange-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedB.length}</span>
                 </button>
+                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'mirror_unmatched' ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('mirror_unmatched')}>
+                    گزارش تطبیق جامع
+                </button>
+                <div className="w-px h-6 bg-slate-700 mx-1"></div>
                 <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'matched' ? 'bg-emerald-500/20 text-emerald-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('matched')}>
                     موارد منطبق <span className="mr-1 bg-emerald-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.matched.length}</span>
                 </button>
-                <div className="w-px h-6 bg-slate-700 mx-1"></div>
                 <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'allA' ? 'bg-blue-500/20 text-blue-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('allA')}>
                     دفتر کامل {fileAName}
                 </button>
@@ -184,7 +261,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     onClick={handleExportToExcel}
                     className="px-3 py-1.5 bg-green-600/80 hover:bg-green-600 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-green-900/20"
                 >
-                    خروجی اکسل
+                    خروجی اکسل جامع
                 </button>
                 <button 
                     onClick={() => setIsPrintModalOpen(true)}
@@ -196,7 +273,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         </div>
         
         {/* --- MONTHLY FILTER BAR --- */}
-        {availableMonths.length > 0 && (
+        {availableMonths.length > 0 && activeTab !== 'mirror_unmatched' && (
             <div className="bg-slate-900/30 border-b border-slate-800 px-4 py-2 overflow-x-auto custom-scrollbar">
                 <div className="flex items-center gap-2">
                      <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">فیلتر ماه:</span>
@@ -252,6 +329,18 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
               groupingMode={groupingMode}
+            />
+          )}
+          {activeTab === 'mirror_unmatched' && (
+            <TransactionTable
+               // We pass Unmatched A as "unmatchedData" and Unmatched B as "potentialMatches"
+               // comparisonMode tells the table to render them side-by-side
+               unmatchedData={results.unmatchedA}
+               potentialMatches={results.unmatchedB}
+               comparisonMode={true}
+               fileAName={fileAName}
+               fileBName={fileBName}
+               tableName="نمای جامع مغایرت‌های طرفین"
             />
           )}
           {activeTab === 'allA' && (
