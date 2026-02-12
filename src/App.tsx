@@ -8,7 +8,7 @@ import { BalanceInput } from './components/BalanceInput';
 import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
 import { suggestMatch } from './services/geminiService';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
-import { LogoIcon } from './components/Icons';
+import { LogoIcon, SettingsIcon, ChevronLeftIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
@@ -72,6 +72,10 @@ export default function App() {
   const [isAdvancedReconciling, setIsAdvancedReconciling] = useState<boolean>(false);
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
+  
+  // Sidebar State
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   // Helper to calculate balance: Sum(Debit) - Sum(Credit)
   const calculateBalance = (data: Transaction[]) => {
@@ -99,11 +103,27 @@ export default function App() {
       const bal = calculateBalance(data);
       setBalances(prev => ({ ...prev, balanceB: bal }));
   };
+  
+  const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
+  const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
+
+  // Handle Guide Logic
+  useEffect(() => {
+    if (filesLoaded && !results && !isSidebarOpen) {
+        setShowGuide(true);
+    } else {
+        setShowGuide(false);
+    }
+  }, [filesLoaded, results, isSidebarOpen]);
 
   const handleReconcile = useCallback(() => {
     if (fileA && fileB) {
       setIsReconciling(true);
       setResults(null); 
+      // Auto close sidebar on mobile when reconciling starts
+      if (window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
       setTimeout(() => {
         const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions, balances);
         setResults(reconciliationResults);
@@ -143,35 +163,27 @@ export default function App() {
     setResults(null);
     setReconOptions(initialReconOptions);
     setBalances({});
+    setIsSidebarOpen(false); // Reset sidebar state
   };
-  
-  const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
-  const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
 
   return (
-    <div className="min-h-screen relative overflow-hidden font-[Vazirmatn] text-stone-200 selection:bg-rose-500/30 bg-[#190F0F] flex flex-col md:flex-row">
+    <div className="min-h-screen relative overflow-hidden font-[Vazirmatn] text-stone-200 selection:bg-rose-500/30 bg-[#190F0F] flex flex-row">
        
-       {/* --- Dreamland Background (Modified for #190F0F) --- */}
+       {/* --- Dreamland Background --- */}
        <div className="fixed inset-0 z-0 pointer-events-none">
-          {/* Deep Space Gradient - Warmer/Reddish */}
           <div className="absolute inset-0 bg-radial-gradient from-[#2a1a1a] via-[#190F0F] to-black"></div>
-          
-          {/* Moving Auroras - Rose & Amber tones */}
           <div className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-rose-900/20 rounded-full blur-[120px] animate-blob mix-blend-screen"></div>
           <div className="absolute bottom-[-20%] right-[-10%] w-[60vw] h-[60vw] bg-amber-900/10 rounded-full blur-[150px] animate-blob animation-delay-4000 mix-blend-screen"></div>
           <div className="absolute top-[30%] left-[40%] w-[30vw] h-[30vw] bg-red-900/10 rounded-full blur-[100px] animate-blob animation-delay-2000 mix-blend-screen"></div>
-          
-          {/* Particles */}
           <Particles />
-          
-          {/* Noise Texture */}
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.04] mix-blend-overlay"></div>
        </div>
 
-       {/* --- Main Content Area (Right in RTL) --- */}
-       <main className="relative z-10 flex-1 p-4 md:p-8 overflow-y-auto h-screen custom-scrollbar order-1 md:order-1 transition-all duration-500">
+       {/* --- Main Content Area --- */}
+       {/* Dynamically resize using flex-1 and margins based on sidebar state */}
+       <main className={`relative z-10 flex-1 p-4 md:p-8 overflow-y-auto h-screen custom-scrollbar transition-all duration-500 ease-in-out`}>
             {/* Header */}
-            <header className="flex justify-between items-center mb-8 bg-[#140c0c]/60 backdrop-blur-md p-4 rounded-2xl border border-white/5">
+            <header className="flex justify-between items-center mb-8 bg-[#140c0c]/60 backdrop-blur-md p-4 rounded-2xl border border-white/5 shadow-xl">
                 <div>
                      <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-rose-100 to-stone-400 tracking-tight drop-shadow-[0_0_15px_rgba(244,63,94,0.3)]">
                         سامانه مغایرت‌گیری
@@ -240,64 +252,119 @@ export default function App() {
             </div>
        </main>
 
-       {/* --- Settings Dock (Left in RTL) --- */}
-       <aside className="relative z-20 w-full md:w-80 lg:w-96 bg-[#0a0505]/60 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-white/10 p-6 flex flex-col gap-6 order-2 md:order-2 md:h-screen md:sticky md:top-0 overflow-y-auto custom-scrollbar shadow-2xl">
-            <div className="flex items-center gap-3 mb-2">
-                 <div className="p-2 bg-gradient-to-br from-rose-900 to-black rounded-xl border border-white/10 shadow-lg">
-                    <LogoIcon className="w-6 h-6 text-rose-400" />
-                 </div>
-                 <h2 className="text-lg font-bold text-stone-200">پنل تنظیمات</h2>
+       {/* --- Settings Sidebar Container --- */}
+       <aside 
+            className={`
+                fixed inset-y-0 left-0 z-40 bg-[#0a0505]/95 backdrop-blur-2xl border-r border-white/10 shadow-2xl
+                transition-all duration-500 ease-in-out flex flex-col overflow-hidden
+                md:relative md:inset-auto md:h-screen md:bg-[#0a0505]/60
+            `}
+            style={{ 
+                width: isSidebarOpen ? '24rem' : '0rem', 
+                opacity: isSidebarOpen ? 1 : 0,
+                // On mobile, if hidden, pointer events none so clicks pass through
+                pointerEvents: isSidebarOpen ? 'auto' : 'none'
+            }}
+       >
+            <div className="p-6 h-full overflow-y-auto custom-scrollbar flex flex-col gap-6 w-[24rem]">
+                 <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-gradient-to-br from-rose-900 to-black rounded-xl border border-white/10 shadow-lg">
+                            <LogoIcon className="w-6 h-6 text-rose-400" />
+                        </div>
+                        <h2 className="text-lg font-bold text-stone-200 whitespace-nowrap">پنل تنظیمات</h2>
+                    </div>
+                    {/* Close button for mobile */}
+                    <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-stone-400 hover:text-white">
+                        <ChevronRightIcon className="w-6 h-6" />
+                    </button>
+                </div>
+
+                <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
+                    {/* Balance Input Section */}
+                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
+                        <BalanceInput 
+                            balances={balances}
+                            onBalanceChange={setBalances}
+                            fileAName={fileA?.name || 'فایل اول'}
+                            fileBName={fileB?.name || 'فایل دوم'}
+                        />
+                    </div>
+
+                    {/* Options Section */}
+                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
+                        <ReconciliationOptions 
+                            options={reconOptions}
+                            onOptionsChange={setReconOptions}
+                            onApply={results ? handleReconcile : undefined}
+                        />
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="pt-4 border-t border-white/5 flex flex-col gap-3">
+                        {filesLoaded && !results && (
+                            <button 
+                                onClick={handleReconcile}
+                                disabled={!canReconcile}
+                                className="w-full py-3 bg-gradient-to-r from-rose-700 to-red-900 hover:from-rose-600 hover:to-red-800 text-white rounded-xl shadow-[0_0_20px_rgba(225,29,72,0.3)] transition-all font-bold text-sm active:scale-95 disabled:opacity-50 disabled:shadow-none relative overflow-hidden group"
+                            >
+                                <span className="relative z-10">{isReconciling ? 'در حال پردازش...' : 'اجرای عملیات مغایرت‌گیری'}</span>
+                                <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:animate-shimmer"></div>
+                            </button>
+                        )}
+                        
+                        {filesLoaded && (
+                            <button onClick={handleReset} className="w-full py-3 bg-[#1a1010] hover:bg-red-500/10 text-stone-400 hover:text-red-400 border border-white/5 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs whitespace-nowrap">
+                                شروع مجدد / بارگذاری فایل جدید
+                            </button>
+                        )}
+                    </div>
+                </div>
+                
+                {!filesLoaded && (
+                    <div className="mt-auto p-4 rounded-xl bg-rose-500/5 border border-rose-500/10 text-center">
+                        <p className="text-xs text-rose-400/80 leading-relaxed">
+                            برای فعال شدن تنظیمات، لطفاً فایل‌های اکسل خود را در بخش مربوطه بارگذاری نمایید.
+                        </p>
+                    </div>
+                )}
             </div>
-
-            <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
-                {/* Balance Input Section */}
-                <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
-                    <BalanceInput 
-                        balances={balances}
-                        onBalanceChange={setBalances}
-                        fileAName={fileA?.name || 'فایل اول'}
-                        fileBName={fileB?.name || 'فایل دوم'}
-                    />
-                </div>
-
-                {/* Options Section */}
-                <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
-                    <ReconciliationOptions 
-                        options={reconOptions}
-                        onOptionsChange={setReconOptions}
-                        onApply={results ? handleReconcile : undefined}
-                    />
-                </div>
-
-                {/* Action Buttons */}
-                <div className="pt-4 border-t border-white/5 flex flex-col gap-3">
-                    {filesLoaded && !results && (
-                        <button 
-                            onClick={handleReconcile}
-                            disabled={!canReconcile}
-                            className="w-full py-3 bg-gradient-to-r from-rose-700 to-red-900 hover:from-rose-600 hover:to-red-800 text-white rounded-xl shadow-[0_0_20px_rgba(225,29,72,0.3)] transition-all font-bold text-sm active:scale-95 disabled:opacity-50 disabled:shadow-none relative overflow-hidden group"
-                        >
-                            <span className="relative z-10">{isReconciling ? 'در حال پردازش...' : 'اجرای عملیات مغایرت‌گیری'}</span>
-                            <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:animate-shimmer"></div>
-                        </button>
-                    )}
-                    
-                    {filesLoaded && (
-                         <button onClick={handleReset} className="w-full py-3 bg-[#1a1010] hover:bg-red-500/10 text-stone-400 hover:text-red-400 border border-white/5 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs">
-                            شروع مجدد / بارگذاری فایل جدید
-                        </button>
-                    )}
-                </div>
-            </div>
-            
-            {!filesLoaded && (
-                <div className="mt-auto p-4 rounded-xl bg-rose-500/5 border border-rose-500/10 text-center">
-                    <p className="text-xs text-rose-400/80 leading-relaxed">
-                        برای فعال شدن تنظیمات، لطفاً فایل‌های اکسل خود را در بخش مربوطه بارگذاری نمایید.
-                    </p>
-                </div>
-            )}
        </aside>
+
+       {/* --- Floating Toggle Tab (Attached to Sidebar) --- */}
+       <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className={`
+                fixed top-1/2 left-0 z-50 transform -translate-y-1/2 
+                flex items-center gap-2 py-3 px-2 rounded-r-xl border border-l-0 border-white/10
+                transition-all duration-300 shadow-[0_0_20px_rgba(0,0,0,0.5)]
+                group hover:pl-4
+                ${isSidebarOpen 
+                    ? 'translate-x-[24rem] bg-[#0a0505] text-rose-400 border-rose-500/30' 
+                    : 'translate-x-0 bg-[#0a0505]/80 backdrop-blur-md text-stone-400 hover:text-white hover:bg-rose-900/80'}
+            `}
+            style={{ writingMode: 'vertical-rl' }}
+       >
+            {isSidebarOpen ? (
+                 <ChevronRightIcon className="w-5 h-5 rotate-90 mb-1" />
+            ) : (
+                 <SettingsIcon className="w-5 h-5 mb-2 group-hover:animate-spin" />
+            )}
+            <span className="text-xs font-bold tracking-widest">
+                {isSidebarOpen ? 'بستن تنظیمات' : 'تنظیمات'}
+            </span>
+       </button>
+       
+       {/* --- Animated Guide Overlay --- */}
+       {showGuide && (
+           <div className="fixed top-1/2 left-16 z-50 transform -translate-y-1/2 flex items-center animate-bounce-slow pointer-events-none">
+               <div className="bg-rose-600 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-[0_0_15px_rgba(225,29,72,0.6)] relative whitespace-nowrap">
+                   برای ادامه کلیک کنید
+                   <div className="absolute left-[-6px] top-1/2 transform -translate-y-1/2 w-0 h-0 border-t-[6px] border-t-transparent border-r-[8px] border-r-rose-600 border-b-[6px] border-b-transparent"></div>
+               </div>
+               <ArrowLeftIcon className="w-12 h-12 text-rose-500 ml-2 animate-pulse" />
+           </div>
+       )}
 
       <Signature />
     </div>
