@@ -220,9 +220,9 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
   };
 
   return (
-    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-cyan-500/30 flex flex-col justify-center min-h-[280px]">
+    <div className="glass-card rounded-3xl p-6 text-center transition-all hover:bg-white/5 group border border-white/5 hover:border-rose-500/30 flex flex-col justify-center min-h-[280px]">
       <h2 className="text-lg font-bold text-white mb-4 flex items-center justify-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
-        <WandIcon className="w-5 h-5 text-cyan-400" />
+        <WandIcon className="w-5 h-5 text-rose-400" />
         {title}
       </h2>
 
@@ -232,7 +232,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
               {onClear && (
                 <button 
                   onClick={onClear}
-                  className="absolute top-0 right-0 p-1 text-slate-500 hover:text-red-400 transition-colors"
+                  className="absolute top-0 right-0 p-1 text-stone-500 hover:text-red-400 transition-colors"
                   title="حذف فایل"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -244,27 +244,27 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
                 <CheckCircleIcon className="w-12 h-12 text-green-400"/>
               </div>
               <p className="font-bold text-white text-base truncate max-w-[200px]" dir="ltr">{fileData.name}</p>
-              <p className="text-xs text-slate-400 mt-1 bg-slate-800/50 px-3 py-1 rounded-full">{fileData.data.length} تراکنش</p>
+              <p className="text-xs text-stone-400 mt-1 bg-stone-800/50 px-3 py-1 rounded-full">{fileData.data.length} تراکنش</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-4 cursor-pointer">
               <label htmlFor={id} className="cursor-pointer w-full h-full flex flex-col items-center justify-center relative z-10">
-                <div className="p-4 bg-white/5 rounded-2xl mb-3 group-hover:bg-cyan-500/20 group-hover:scale-110 transition-all duration-300 shadow-[0_0_0_1px_rgba(255,255,255,0.1)] group-hover:shadow-[0_0_20px_rgba(6,182,212,0.4)]">
-                    <UploadIcon className="w-10 h-10 text-slate-400 group-hover:text-cyan-300" />
+                <div className="p-4 bg-white/5 rounded-2xl mb-3 group-hover:bg-rose-500/20 group-hover:scale-110 transition-all duration-300 shadow-[0_0_0_1px_rgba(255,255,255,0.1)] group-hover:shadow-[0_0_20px_rgba(244,63,94,0.4)]">
+                    <UploadIcon className="w-10 h-10 text-stone-400 group-hover:text-rose-300" />
                 </div>
-                <p className="text-slate-300 font-bold text-sm group-hover:text-white transition-colors">انتخاب فایل اکسل</p>
-                <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">Excel (XLSX, XLS)</p>
+                <p className="text-stone-300 font-bold text-sm group-hover:text-white transition-colors">انتخاب فایل اکسل</p>
+                <p className="text-[10px] text-stone-500 mt-1 uppercase tracking-widest">Excel (XLSX, XLS)</p>
                 <input type="file" id={id} className="hidden" onChange={handleFileChange} accept=".xlsx, .xls, .csv" disabled={isProcessing} />
               </label>
-              {isProcessing && <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm rounded-3xl flex items-center justify-center z-20"><p className="text-cyan-400 animate-pulse font-bold text-sm">در حال تحلیل ساختار فایل...</p></div>}
+              {isProcessing && <div className="absolute inset-0 bg-[#190F0F]/90 backdrop-blur-sm rounded-3xl flex items-center justify-center z-20"><p className="text-rose-400 animate-pulse font-bold text-sm">در حال تحلیل ساختار فایل...</p></div>}
               {error && <div className="mt-4 p-2 bg-red-500/10 border border-red-500/20 rounded-lg animate-in slide-in-from-top-2"><p className="text-red-400 text-xs">{error}</p></div>}
             </div>
           )
       ) : (
         <div className="space-y-4 animate-in slide-in-from-top-4 text-right">
-            <div className="flex justify-between items-center mb-2 bg-cyan-900/20 p-2 rounded border border-cyan-500/20">
-                <p className="text-xs text-cyan-300">تطبیق ستون‌ها</p>
-                <span className="text-[9px] text-slate-400 font-mono">Row: {pendingFile?.headerRowIndex! + 1}</span>
+            <div className="flex justify-between items-center mb-2 bg-rose-900/20 p-2 rounded border border-rose-500/20">
+                <p className="text-xs text-rose-300">تطبیق ستون‌ها</p>
+                <span className="text-[9px] text-stone-400 font-mono">Row: {pendingFile?.headerRowIndex! + 1}</span>
             </div>
             
             {/* Grid Layout */}
@@ -277,11 +277,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
                     { key: 'tracking', label: 'کد رهگیری (اختیاری)' }
                 ].map(field => (
                     <div key={field.key} className={`flex flex-col gap-1 ${field.key === 'tracking' ? 'col-span-2' : ''}`}>
-                        <label className={`text-[10px] font-bold ${field.key === 'date' ? 'text-white' : 'text-slate-400'}`}>{field.label}</label>
+                        <label className={`text-[10px] font-bold ${field.key === 'date' ? 'text-white' : 'text-stone-400'}`}>{field.label}</label>
                         <select 
                             value={(mapping as any)[field.key]} 
                             onChange={(e) => setMapping({...mapping, [field.key]: e.target.value})}
-                            className={`w-full bg-slate-900/60 border rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-cyan-500 outline-none hover:bg-slate-800 ${field.key === 'date' && !(mapping as any)[field.key] ? 'border-red-500/50' : 'border-white/10'}`}
+                            className={`w-full bg-[#0a0505]/60 border rounded-lg px-2 py-1.5 text-xs text-white focus:ring-1 focus:ring-rose-500 outline-none hover:bg-stone-800 ${field.key === 'date' && !(mapping as any)[field.key] ? 'border-red-500/50' : 'border-white/10'}`}
                         >
                             <option value="">-- انتخاب --</option>
                             {pendingFile?.columns.map(col => (
@@ -295,13 +295,13 @@ export const FileUpload: React.FC<FileUploadProps> = ({ id, title, onFileParsed,
             <div className="pt-3 flex gap-2">
                 <button 
                     onClick={handleConfirmMapping}
-                    className="flex-1 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-bold py-2 rounded-lg text-xs transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)]"
+                    className="flex-1 bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold py-2 rounded-lg text-xs transition-all shadow-[0_0_15px_rgba(244,63,94,0.3)]"
                 >
                     تایید و پردازش
                 </button>
                 <button 
                     onClick={() => { setStep('upload'); setPendingFile(null); setError(null); }}
-                    className="px-4 bg-white/5 hover:bg-white/10 text-slate-300 font-medium rounded-lg text-xs transition-all border border-white/5"
+                    className="px-4 bg-white/5 hover:bg-white/10 text-stone-300 font-medium rounded-lg text-xs transition-all border border-white/5"
                 >
                     لغو
                 </button>
