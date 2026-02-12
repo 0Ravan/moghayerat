@@ -305,4 +305,3 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
     </div>
   );
 };
-

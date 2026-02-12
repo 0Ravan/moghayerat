@@ -171,7 +171,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   
   const colCountA = hasTrackingData ? 5 : 4;
   const colCountB = hasTrackingData ? 6 : 5;
-  const unmatchedColSpan = hasTrackingData ? 6 : 5; // Reduced by 1 because removed AI col
+  const unmatchedColSpan = hasTrackingData ? 6 : 5; 
 
   // Grouping Logic for Render
   const renderGroupedUnmatched = () => {

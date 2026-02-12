@@ -182,11 +182,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         ]);
 
         matches.forEach(m => {
-            // Flatten to simple side-by-side even if many-to-many (simplify visualization)
-            // For complex matches, we just list first items or aggregate. 
-            // Better to list all A then all B in same row block? 
-            // Let's assume one-to-one for simplicity or render blocks.
-            
             const sideA = m.type === 'one-to-one' ? [m.a] : m.a;
             const sideB = m.type === 'one-to-one' ? [m.b] : m.b;
             const maxRows = Math.max(sideA.length, sideB.length);
@@ -200,8 +195,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     b ? b.row : '', b ? (b.tracking || '') : '', b ? b.originalDate : '', b ? b.description : '', b ? b.debit : '', b ? b.credit : ''
                 ]);
             }
-            // Add separator row
-            // aoa.push([]);
         });
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         setRTL(ws);
