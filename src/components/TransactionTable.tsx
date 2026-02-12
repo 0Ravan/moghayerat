@@ -1,6 +1,9 @@
 
 import React, { useState, useMemo } from 'react';
-import type { Transaction, Match } from '../types';
+import type { Transaction, Match, AISuggestion } from '../types';
+import { Spinner } from './Spinner';
+import { WandIcon } from './Icons';
+import { convertGregorianToJalali } from '../utils/dateConverter';
 
 interface TransactionTableProps {
   matchedData?: Match[];
@@ -9,38 +12,43 @@ interface TransactionTableProps {
   tableName?: string;
   fileAName?: string;
   fileBName?: string;
-  potentialMatches?: Transaction[]; // Used as 'Side B' data in comparison mode
+  potentialMatches?: Transaction[];
+  getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
   groupingMode?: 'monthly' | 'daily';
-  comparisonMode?: boolean; // New prop for Side-by-Side Unmatched view
 }
 
-const currencyFormatter = new Intl.NumberFormat('fa-IR', {
-    useGrouping: true,
-    maximumFractionDigits: 0,
-});
+const currencyFormatter = new Intl.NumberFormat('fa-IR');
+
+const formatDate = (date: Date): string => {
+    if (!date || isNaN(date.getTime())) {
+        return 'نامعتبر';
+    }
+    try {
+        const gy = date.getUTCFullYear();
+        const gm = date.getUTCMonth() + 1;
+        const gd = date.getUTCDate();
+        
+        const { jy, jm, jd } = convertGregorianToJalali(gy, gm, gd);
+
+        const formattedMonth = jm < 10 ? '0' + jm : jm;
+        const formattedDay = jd < 10 ? '0' + jd : jd;
+
+        return `${jy}/${formattedMonth}/${formattedDay}`;
+    } catch (e) {
+        console.error("Error formatting date to Jalali:", date, e);
+        return date.toLocaleDateString('fa-IR');
+    }
+};
 
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
         <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
         {showTracking && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
-        <td className="p-3 text-sm text-slate-200 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
+        <td className="p-3 text-sm text-slate-300">{formatDate(transaction.date)}</td>
+        <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
         <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
         <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
     </tr>
-);
-
-const FilterInput = ({ value, onChange, placeholder }: { value: string, onChange: (val: string) => void, placeholder?: string }) => (
-    <div className="mt-2 relative">
-        <input
-            type="text"
-            value={value || ''}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full bg-slate-900/50 border border-slate-600 rounded px-2 py-1 text-[10px] text-white focus:border-cyan-500 outline-none placeholder-slate-500"
-            placeholder={placeholder || '...'}
-            onClick={(e) => e.stopPropagation()}
-        />
-    </div>
 );
 
 export const TransactionTable: React.FC<TransactionTableProps> = ({
@@ -51,16 +59,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   fileAName,
   fileBName,
   potentialMatches,
-  groupingMode = 'monthly',
-  comparisonMode = false
+  getAiSuggestion,
+  groupingMode = 'monthly'
 }) => {
+  const [loadingAi, setLoadingAi] = useState<string | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<{ [key: string]: (AISuggestion & { targetId: string }) | undefined }>({});
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [filters, setFilters] = useState<Record<string, string>>({});
   
   const hasTrackingData = useMemo(() => {
-    if (comparisonMode) {
-        return unmatchedData?.some(t => !!t.tracking) || potentialMatches?.some(t => !!t.tracking);
-    }
     if (isUnmatched) {
       return unmatchedData?.some(t => !!t.tracking);
     }
@@ -68,7 +74,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         if (m.type === 'one-to-one') return !!m.a.tracking || !!m.b.tracking;
         return m.a.some(t => !!t.tracking) || m.b.some(t => !!t.tracking);
     });
-  }, [matchedData, unmatchedData, isUnmatched, comparisonMode, potentialMatches]);
+  }, [matchedData, unmatchedData, isUnmatched]);
 
   const toggleRowExpansion = (id: string) => {
     setExpandedRows(prev => {
@@ -82,195 +88,115 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     });
   };
 
-  const updateFilter = (key: string, value: string) => {
-      setFilters(prev => ({ ...prev, [key]: value }));
-  };
+  const handleAiSuggest = async (targetTransaction: Transaction) => {
+    if (!potentialMatches || !getAiSuggestion) return;
+    setLoadingAi(targetTransaction.id);
+    setAiSuggestions(prev => ({ ...prev, [targetTransaction.id]: undefined }));
 
-  const matchFilter = (t: Transaction, prefix: string = '') => {
-      const keys = ['row', 'tracking', 'originalDate', 'description', 'debit', 'credit'];
-      for (const k of keys) {
-          const filterVal = filters[`${prefix}${k}`];
-          if (!filterVal) continue;
-          
-          let valToCheck = '';
-          if (k === 'row') valToCheck = String(t.row);
-          else if (k === 'originalDate') valToCheck = t.originalDate;
-          else if (k === 'debit') valToCheck = String(t.debit);
-          else if (k === 'credit') valToCheck = String(t.credit);
-          else if (k === 'tracking') valToCheck = t.tracking || '';
-          else valToCheck = String((t as any)[k] || '');
-          
-          if (!valToCheck.toLowerCase().includes(filterVal.toLowerCase())) return false;
-      }
-      return true;
-  };
-
-  const filteredUnmatched = useMemo(() => {
-      if (!unmatchedData) return [];
-      return unmatchedData.filter(t => matchFilter(t));
-  }, [unmatchedData, filters]);
-
-  // For Comparison Mode (Side B)
-  const filteredSideB = useMemo(() => {
-      if (!comparisonMode || !potentialMatches) return [];
-      return potentialMatches.filter(t => matchFilter(t, 'b_'));
-  }, [comparisonMode, potentialMatches, filters]);
-
-  const filteredSideA = useMemo(() => {
-      if (!comparisonMode || !unmatchedData) return [];
-      return unmatchedData.filter(t => matchFilter(t, 'a_'));
-  }, [comparisonMode, unmatchedData, filters]);
-
-
-  const filteredMatched = useMemo(() => {
-      if (!matchedData) return [];
-      return matchedData.filter(m => {
-          if (m.type === 'one-to-one') {
-              return matchFilter(m.a, 'a_') && matchFilter(m.b, 'b_');
-          } else {
-              const matchA = m.a.some(t => matchFilter(t, 'a_'));
-              const matchB = m.b.some(t => matchFilter(t, 'b_'));
-              return matchA && matchB;
+    try {
+      const suggestion = await getAiSuggestion(targetTransaction, potentialMatches);
+      if (suggestion && suggestion.bestMatchIndex !== -1) {
+        setAiSuggestions(prev => ({
+          ...prev,
+          [targetTransaction.id]: {
+            ...suggestion,
+            targetId: potentialMatches[suggestion.bestMatchIndex].id
           }
-      });
-  }, [matchedData, filters]);
-
-  // --- Calculate Totals ---
-  const totals = useMemo(() => {
-      if (comparisonMode) {
-          // In comparison mode, calculate both sides
-          let debitA = 0, creditA = 0, debitB = 0, creditB = 0;
-          filteredSideA.forEach(t => { debitA += t.debit; creditA += t.credit; });
-          filteredSideB.forEach(t => { debitB += t.debit; creditB += t.credit; });
-          return { debitA, creditA, debitB, creditB, countA: filteredSideA.length, countB: filteredSideB.length };
-      }
-
-      let totalDebit = 0;
-      let totalCredit = 0;
-      let totalCount = 0;
-
-      if (isUnmatched) {
-          filteredUnmatched.forEach(t => {
-              totalDebit += t.debit || 0;
-              totalCredit += t.credit || 0;
-          });
-          totalCount = filteredUnmatched.length;
+        }));
       } else {
-           filteredMatched.forEach(m => {
-               if (m.type === 'one-to-one') {
-                    totalDebit += m.a.debit;
-                    totalCredit += m.a.credit;
-               } else {
-                   m.a.forEach(t => {
-                       totalDebit += t.debit;
-                       totalCredit += t.credit;
-                   });
-               }
-           });
-           totalCount = filteredMatched.length;
+        setAiSuggestions(prev => ({
+          ...prev,
+          [targetTransaction.id]: {
+            bestMatchIndex: -1,
+            confidence: 'Low',
+            reasoning: 'هیچ مورد مشابهی یافت نشد.',
+            targetId: ''
+          }
+        }));
       }
-      return { totalDebit, totalCredit, totalCount };
-  }, [isUnmatched, filteredUnmatched, filteredMatched, comparisonMode, filteredSideA, filteredSideB]);
-
-
-  // --- Matched Totals (Split A/B) ---
-  const matchedTotals = useMemo(() => {
-    if (isUnmatched && !comparisonMode) return null;
-    if (comparisonMode) return null; // Handled separately in render
-
-    let debitA = 0, creditA = 0, debitB = 0, creditB = 0;
-    
-    filteredMatched.forEach(m => {
-        if (m.type === 'one-to-one') {
-            debitA += m.a.debit; creditA += m.a.credit;
-            debitB += m.b.debit; creditB += m.b.credit;
-        } else {
-            m.a.forEach(t => { debitA += t.debit; creditA += t.credit; });
-            m.b.forEach(t => { debitB += t.debit; creditB += t.credit; });
+    } catch (error) {
+      console.error("AI Suggestion Error:", error);
+      setAiSuggestions(prev => ({
+        ...prev,
+        [targetTransaction.id]: {
+          bestMatchIndex: -1,
+          confidence: 'Low',
+          reasoning: 'خطا در ارتباط با سرویس هوش مصنوعی.',
+          targetId: ''
         }
-    });
-    return { debitA, creditA, debitB, creditB };
-  }, [isUnmatched, filteredMatched, comparisonMode]);
+      }));
+    } finally {
+      setLoadingAi(null);
+    }
+  };
 
-  // --- Helper: Render Unmatched Row ---
+  const getConfidenceClass = (confidence: 'High' | 'Medium' | 'Low') => {
+    switch (confidence) {
+      case 'High': return 'bg-green-500/20 text-green-300';
+      case 'Medium': return 'bg-yellow-500/20 text-yellow-300';
+      case 'Low': return 'bg-red-500/20 text-red-300';
+      default: return 'bg-slate-600';
+    }
+  }
+
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
-    const rowClass = index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50';
-
+    const suggestion = aiSuggestions[transaction.id];
+    const isSuggestedMatch = Object.keys(aiSuggestions).some(key => aiSuggestions[key]?.targetId === transaction.id);
+    const rowClass = isSuggestedMatch ? 'bg-cyan-900/50' : (index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50');
+    
     return (
-      <tr key={transaction.id} className={rowClass}>
-        <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
-        {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
-        <td className="p-3 text-sm text-slate-300 font-mono" dir="ltr">{transaction.originalDate}</td>
-        <td className="p-3 text-sm text-slate-200 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
-        <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-        <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-      </tr>
+      <React.Fragment key={transaction.id}>
+        <tr className={rowClass}>
+          <td className="p-3 text-sm text-slate-400">{transaction.row}</td>
+          {hasTrackingData && <td className="p-3 text-sm text-slate-400">{transaction.tracking || ''}</td>}
+          <td className="p-3 text-sm text-slate-300">{formatDate(transaction.date)}</td>
+          <td className="p-3 text-sm text-slate-200">{transaction.description}</td>
+          <td className="p-3 text-sm font-mono text-amber-400">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono text-sky-400">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+          <td className="p-3 text-center">
+            <button
+              onClick={() => handleAiSuggest(transaction)}
+              disabled={!!loadingAi}
+              className="p-2 bg-slate-700 rounded-full hover:bg-cyan-600 transition-colors disabled:opacity-50"
+            >
+              {loadingAi === transaction.id ? <Spinner /> : <WandIcon className="w-4 h-4" />}
+            </button>
+          </td>
+        </tr>
+        {suggestion && (
+          <tr className={rowClass}>
+            <td colSpan={hasTrackingData ? 7 : 6} className="p-3">
+              <div className={`flex items-start gap-3 p-3 rounded-md border-l-4 ${getConfidenceClass(suggestion.confidence).replace('bg-', 'border-')}`}>
+                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getConfidenceClass(suggestion.confidence)}`}>
+                  اطمینان {suggestion.confidence === 'High' ? 'بالا' : suggestion.confidence === 'Medium' ? 'متوسط' : 'پایین'}
+                </span>
+                <p className="text-sm text-slate-300">{suggestion.reasoning}</p>
+              </div>
+            </td>
+          </tr>
+        )}
+      </React.Fragment>
     );
   };
   
-  // --- Helper: Render Comparison (Mirror) Row ---
-  const renderComparisonRow = (idx: number) => {
-      const itemA = filteredSideA[idx];
-      const itemB = filteredSideB[idx];
-      
-      return (
-        <tr key={idx} className={`hover:bg-slate-700/50 transition-colors ${idx % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}`}>
-          {/* Side A */}
-          {itemA ? (
-              <>
-                 {hasTrackingData && <td className="p-2 text-xs text-slate-500 border-l border-slate-700">{itemA.tracking || ''}</td>}
-                 <td className="p-2 text-xs text-slate-300 font-mono border-l border-slate-700" dir="ltr">{itemA.originalDate}</td>
-                 <td className="p-2 text-xs text-slate-300 truncate max-w-[120px] border-l border-slate-700" title={itemA.description}>{itemA.description}</td>
-                 <td className="p-2 text-xs font-mono text-amber-400/90 border-l border-slate-700">{itemA.debit > 0 ? currencyFormatter.format(itemA.debit) : '-'}</td>
-                 <td className="p-2 text-xs font-mono text-sky-400/90">{itemA.credit > 0 ? currencyFormatter.format(itemA.credit) : '-'}</td>
-              </>
-          ) : (
-              <td colSpan={hasTrackingData ? 5 : 4} className="bg-slate-900/20"></td>
-          )}
-          
-          {/* Divider */}
-          <td className="w-1 bg-slate-900 border-x border-slate-600"></td>
-          
-          {/* Side B */}
-          {itemB ? (
-              <>
-                 {hasTrackingData && <td className="p-2 text-xs text-slate-500 border-l border-slate-700">{itemB.tracking || ''}</td>}
-                 <td className="p-2 text-xs text-slate-300 font-mono border-l border-slate-700" dir="ltr">{itemB.originalDate}</td>
-                 <td className="p-2 text-xs text-slate-300 truncate max-w-[120px] border-l border-slate-700" title={itemB.description}>{itemB.description}</td>
-                 <td className="p-2 text-xs font-mono text-amber-400/90 border-l border-slate-700">{itemB.debit > 0 ? currencyFormatter.format(itemB.debit) : '-'}</td>
-                 <td className="p-2 text-xs font-mono text-sky-400/90">{itemB.credit > 0 ? currencyFormatter.format(itemB.credit) : '-'}</td>
-              </>
-          ) : (
-              <td colSpan={hasTrackingData ? 5 : 4} className="bg-slate-900/20"></td>
-          )}
-        </tr>
-      );
-  };
-
-  // --- Helper: Render Matched Row ---
   const renderMatchedRow = (match: Match, index: number) => {
     const rowId = match.type === 'one-to-one' ? match.a.id + match.b.id : match.a[0].id + match.b[0].id;
     const isExpanded = expandedRows.has(rowId);
     
     if (match.type === 'one-to-one') {
       return (
-        <tr key={rowId} className={`hover:bg-slate-700/50 transition-colors ${index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}`}>
-          {/* Side A */}
-          {hasTrackingData && <td className="p-2 text-xs text-slate-500 border-l border-slate-700">{match.a.tracking || ''}</td>}
-          <td className="p-2 text-xs text-slate-300 font-mono border-l border-slate-700" dir="ltr">{match.a.originalDate}</td>
-          <td className="p-2 text-xs text-slate-300 truncate max-w-[120px] border-l border-slate-700" title={match.a.description}>{match.a.description}</td>
-          <td className="p-2 text-xs font-mono text-amber-400/90 border-l border-slate-700">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
-          <td className="p-2 text-xs font-mono text-sky-400/90">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
-          
-          {/* Divider */}
-          <td className="w-1 bg-slate-900 border-x border-slate-600"></td>
-          
-          {/* Side B */}
-          {hasTrackingData && <td className="p-2 text-xs text-slate-500 border-l border-slate-700">{match.b.tracking || ''}</td>}
-          <td className="p-2 text-xs text-slate-300 font-mono border-l border-slate-700" dir="ltr">{match.b.originalDate}</td>
-          <td className="p-2 text-xs text-slate-300 truncate max-w-[120px] border-l border-slate-700" title={match.b.description}>{match.b.description}</td>
-          <td className="p-2 text-xs font-mono text-amber-400/90 border-l border-slate-700">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
-          <td className="p-2 text-xs font-mono text-sky-400/90">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
+        <tr key={rowId} className={index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}>
+          {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.a.tracking || ''}</td>}
+          <td className="p-3 text-sm text-slate-300">{formatDate(match.a.date)}</td>
+          <td className="p-3 text-sm text-slate-200">{match.a.description}</td>
+          <td className="p-3 text-sm font-mono text-amber-400">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono text-sky-400">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
+          <td className="w-px bg-slate-600"></td>
+          {hasTrackingData && <td className="p-3 text-sm text-slate-400">{match.b.tracking || ''}</td>}
+          <td className="p-3 text-sm text-slate-300">{formatDate(match.b.date)}</td>
+          <td className="p-3 text-sm text-slate-200">{match.b.description}</td>
+          <td className="p-3 text-sm font-mono text-amber-400">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono text-sky-400">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
         </tr>
       );
     }
@@ -281,35 +207,40 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     const totalA = sideA.reduce((sum, t) => sum + (t.debit || t.credit), 0);
     const totalB = sideB.reduce((sum, t) => sum + (t.debit || t.credit), 0);
     const colsA = hasTrackingData ? 5 : 4;
-    const colsB = hasTrackingData ? 5 : 4;
+    const colsB = hasTrackingData ? 6 : 5;
 
     return (
         <React.Fragment key={rowId}>
             <tr onClick={() => toggleRowExpansion(rowId)} className={`cursor-pointer border-b border-slate-700 ${index % 2 === 0 ? 'bg-slate-700' : 'bg-slate-700/50'} hover:bg-slate-600`}>
-                <td colSpan={colsA} className="p-3 font-semibold text-xs border-r border-slate-600">
+                <td colSpan={colsA} className="p-3 font-semibold">
                     <div className="flex items-center gap-2">
                         <span>{isExpanded ? '▼' : '►'}</span>
                         <span>{sideA.length} آیتم (مجموع: {currencyFormatter.format(totalA)})</span>
                     </div>
                 </td>
-                <td className="w-1 bg-slate-900"></td>
-                <td colSpan={colsB} className="p-3 font-semibold text-xs">
+                <td className="w-px bg-slate-600"></td>
+                <td colSpan={colsB} className="p-3 font-semibold">
                     <div className="flex items-center gap-2">
-                         <span>{sideB.length} آیتم (مجموع: {currencyFormatter.format(totalB)})</span>
+                        <span>{isExpanded ? '▼' : '►'}</span>
+                        <span>{sideB.length} آیتم (مجموع: {currencyFormatter.format(totalB)})</span>
                     </div>
                 </td>
             </tr>
             {isExpanded && (
-                <tr className="bg-slate-800/80">
-                    <td colSpan={colsA} className="p-0 align-top border-r border-slate-600">
+                <tr className={index % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/50'}>
+                    <td colSpan={colsA} className="p-0 align-top">
                         <table className="w-full">
-                            <tbody>{sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-slate-800/30 text-xs" showTracking={hasTrackingData}/>)}</tbody>
+                            <tbody>
+                                {sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-slate-800/30" showTracking={hasTrackingData}/>)}
+                            </tbody>
                         </table>
                     </td>
-                    <td className="w-1 bg-slate-900"></td>
+                    <td className="w-px bg-slate-600"></td>
                     <td colSpan={colsB} className="p-0 align-top">
                          <table className="w-full">
-                            <tbody>{sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-slate-800/30 text-xs" showTracking={hasTrackingData}/>)}</tbody>
+                            <tbody>
+                                {sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-slate-800/30" showTracking={hasTrackingData}/>)}
+                            </tbody>
                         </table>
                     </td>
                 </tr>
@@ -318,164 +249,111 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     );
   };
   
-  // Columns for Matched View
-  const colWidths = hasTrackingData 
-    ? { track: 'w-[10%]', date: 'w-[12%]', desc: 'w-[18%]', amt: 'w-[10%]' } 
-    : { track: 'w-0 hidden', date: 'w-[15%]', desc: 'w-[25%]', amt: 'w-[10%]' };
+  const colCountA = hasTrackingData ? 5 : 4;
+  const colCountB = hasTrackingData ? 6 : 5;
+  const unmatchedColSpan = hasTrackingData ? 7 : 6;
 
-  const RenderMatchedHeader = ({ prefix, label }: { prefix: string, label: string }) => (
-      <>
-        {hasTrackingData && <th className={`p-2 text-xs font-semibold ${colWidths.track} bg-slate-700 text-slate-300 border-l border-slate-600`}>
-             ردگیری
-             <FilterInput value={filters[`${prefix}tracking`]} onChange={v => updateFilter(`${prefix}tracking`, v)} />
-        </th>}
-        <th className={`p-2 text-xs font-semibold ${colWidths.date} bg-slate-700 text-slate-300 border-l border-slate-600`}>
-            تاریخ
-            <FilterInput value={filters[`${prefix}originalDate`]} onChange={v => updateFilter(`${prefix}originalDate`, v)} />
-        </th>
-        <th className={`p-2 text-xs font-semibold ${colWidths.desc} bg-slate-700 text-slate-300 border-l border-slate-600`}>
-            شرح
-            <FilterInput value={filters[`${prefix}description`]} onChange={v => updateFilter(`${prefix}description`, v)} />
-        </th>
-        <th className={`p-2 text-xs font-semibold ${colWidths.amt} bg-slate-700 text-slate-300 border-l border-slate-600`}>
-            بدهکار
-            <FilterInput value={filters[`${prefix}debit`]} onChange={v => updateFilter(`${prefix}debit`, v)} />
-        </th>
-        <th className={`p-2 text-xs font-semibold ${colWidths.amt} bg-slate-700 text-slate-300`}>
-            بستانکار
-            <FilterInput value={filters[`${prefix}credit`]} onChange={v => updateFilter(`${prefix}credit`, v)} />
-        </th>
-      </>
-  );
+  // Grouping Logic for Render
+  const renderGroupedUnmatched = () => {
+      if (!unmatchedData) return null;
+
+      // Group by date string (originalDate is usually consistent for display)
+      const groups: Record<string, Transaction[]> = {};
+      const dateKeys: string[] = [];
+
+      unmatchedData.forEach(t => {
+          const key = t.originalDate;
+          if (!groups[key]) {
+              groups[key] = [];
+              dateKeys.push(key);
+          }
+          groups[key].push(t);
+      });
+
+      return dateKeys.sort().map(date => {
+          const group = groups[date];
+          const totalDebit = group.reduce((sum, t) => sum + t.debit, 0);
+          const totalCredit = group.reduce((sum, t) => sum + t.credit, 0);
+
+          return (
+              <React.Fragment key={date}>
+                  {/* Date Header */}
+                  <tr className="bg-slate-900 sticky top-0 z-10 border-b border-cyan-500/30">
+                      <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest bg-slate-900 shadow-sm">
+                          {date}
+                      </td>
+                  </tr>
+                  
+                  {/* Rows */}
+                  {group.map((t, idx) => renderUnmatchedRow(t, idx))}
+
+                  {/* Daily Subtotal */}
+                  <tr className="bg-slate-800/80 border-t border-slate-700 font-bold text-xs">
+                      <td colSpan={hasTrackingData ? 4 : 3} className="p-2 text-slate-400 text-left pl-4">
+                          جمع روز {date}:
+                      </td>
+                      <td className="p-2 font-mono text-amber-400/90 bg-amber-900/10">
+                          {currencyFormatter.format(totalDebit)}
+                      </td>
+                      <td className="p-2 font-mono text-sky-400/90 bg-sky-900/10">
+                          {currencyFormatter.format(totalCredit)}
+                      </td>
+                      <td></td>
+                  </tr>
+              </React.Fragment>
+          );
+      });
+  };
 
   return (
-    <div className="overflow-x-auto overflow-y-auto max-h-[70vh] border border-slate-700 rounded-lg shadow-inner custom-scrollbar relative bg-slate-900">
-      {tableName && <h3 className="sticky left-0 right-0 text-lg font-semibold mb-0 text-cyan-400 bg-slate-800/95 backdrop-blur-sm border-b border-cyan-900 p-4 z-30">{tableName}</h3>}
-      <table className="w-full text-right table-fixed border-collapse">
-        <thead className="bg-slate-700 text-slate-200 sticky top-0 z-20 shadow-lg">
-          {isUnmatched && !comparisonMode ? (
-            <>
-                <tr>
-                <th className="p-3 text-sm font-semibold w-16 sticky top-0 bg-slate-700 z-20">
-                    ردیف
-                    <FilterInput value={filters['row']} onChange={v => updateFilter('row', v)} />
-                </th>
-                {hasTrackingData && <th className="p-3 text-sm font-semibold w-24 sticky top-0 bg-slate-700 z-20">
-                    ردگیری
-                    <FilterInput value={filters['tracking']} onChange={v => updateFilter('tracking', v)} />
-                </th>}
-                <th className="p-3 text-sm font-semibold w-28 sticky top-0 bg-slate-700 z-20">
-                    تاریخ
-                    <FilterInput value={filters['originalDate']} onChange={v => updateFilter('originalDate', v)} />
-                </th>
-                <th className="p-3 text-sm font-semibold sticky top-0 bg-slate-700 z-20">
-                    شرح
-                    <FilterInput value={filters['description']} onChange={v => updateFilter('description', v)} />
-                </th>
-                <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                    بدهکار
-                    <FilterInput value={filters['debit']} onChange={v => updateFilter('debit', v)} />
-                </th>
-                <th className="p-3 text-sm font-semibold w-32 sticky top-0 bg-slate-700 z-20">
-                    بستانکار
-                    <FilterInput value={filters['credit']} onChange={v => updateFilter('credit', v)} />
-                </th>
-                </tr>
-                {/* Unmatched Totals Row */}
-                <tr className="bg-slate-800 border-b border-slate-600 shadow-md sticky top-[72px] z-20">
-                    <td className="p-2 text-xs text-slate-400 font-bold" colSpan={hasTrackingData ? 4 : 3}>
-                        جمع کل ({totals.totalCount} ردیف)
-                    </td>
-                    <td className="p-2 text-xs font-mono font-bold text-amber-400">
-                        {currencyFormatter.format(totals.totalDebit)}
-                    </td>
-                    <td className="p-2 text-xs font-mono font-bold text-sky-400">
-                        {currencyFormatter.format(totals.totalCredit)}
-                    </td>
-                </tr>
-            </>
-          ) : (
-            // Matched View Header OR Comparison Mode Header
-            <>
+    <div className="overflow-x-auto">
+      {tableName && <h3 className="text-lg font-semibold mb-4">{tableName}</h3>}
+      <table className="w-full text-right table-fixed">
+        <thead className="bg-slate-700/50">
+          <tr>
+            {isUnmatched ? (
+              <>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-16">ردیف</th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
+                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 text-center w-16">AI</th>
+              </>
+            ) : (
+              <>
+                <th colSpan={colCountA} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileAName}</th>
+                <th className="w-px bg-slate-900 border-b border-slate-600"></th>
+                <th colSpan={colCountB} className="p-3 text-sm font-semibold text-slate-300 text-center border-b border-slate-600">{fileBName}</th>
+              </tr>
               <tr>
-                <th colSpan={hasTrackingData ? 5 : 4} className="p-2 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800 sticky top-0 z-20">
-                    {fileAName} {comparisonMode && "(اقلام باز)"}
-                </th>
-                <th className="w-1 bg-slate-900 border-b border-slate-600 sticky top-0 z-20"></th>
-                <th colSpan={hasTrackingData ? 5 : 4} className="p-2 text-sm font-semibold text-center border-b border-slate-600 bg-slate-800 sticky top-0 z-20">
-                    {fileBName} {comparisonMode && "(اقلام باز)"}
-                </th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
+                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
+                <th className="w-px bg-slate-900"></th>
+                {hasTrackingData && <th className="p-3 text-sm font-semibold text-slate-300 w-24">ردگیری</th>}
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">تاریخ</th>
+                <th className="p-3 text-sm font-semibold text-slate-300">شرح</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بدهکار</th>
+                <th className="p-3 text-sm font-semibold text-slate-300 w-32">بستانکار</th>
               </tr>
-              <tr className="border-b border-slate-600">
-                 <RenderMatchedHeader prefix="a_" label="File A" />
-                 <th className="w-1 bg-slate-900"></th>
-                 <RenderMatchedHeader prefix="b_" label="File B" />
-              </tr>
-            </>
-          )}
+            )}
+          </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800">
-          {comparisonMode ? (
-              // Comparison Rendering (Side-by-Side Unmatched)
-              Array.from({ length: Math.max(filteredSideA.length, filteredSideB.length) }).map((_, idx) => renderComparisonRow(idx))
-          ) : isUnmatched ? (
-               // Normal Unmatched Rendering
-               groupingMode === 'daily' ? (
-                   Object.keys(filteredUnmatched.reduce((acc, t) => ({...acc, [t.originalDate]: 1}), {})).sort().map(date => (
-                      <React.Fragment key={date}>
-                          <tr className="bg-slate-900 sticky top-[108px] z-10 border-b border-cyan-500/30">
-                              <td colSpan={hasTrackingData ? 6 : 5} className="p-2 text-xs font-bold text-cyan-400 text-center tracking-widest bg-slate-900 shadow-sm">
-                                  {date}
-                              </td>
-                          </tr>
-                          {filteredUnmatched.filter(t => t.originalDate === date).map((t, idx) => renderUnmatchedRow(t, idx))}
-                      </React.Fragment>
-                   ))
-               ) : (
-                   filteredUnmatched.map((t, idx) => renderUnmatchedRow(t, idx))
-               )
+        <tbody>
+          {isUnmatched ? (
+              groupingMode === 'daily' ? renderGroupedUnmatched() : unmatchedData?.map(renderUnmatchedRow)
           ) : (
-             filteredMatched.map(renderMatchedRow)
+              matchedData?.map(renderMatchedRow)
           )}
         </tbody>
-        
-        {/* FOOTER (Totals) for Matched & Comparison Mode */}
-        {(!isUnmatched || comparisonMode) && (
-            <tfoot className="bg-slate-800 sticky bottom-0 z-30 shadow-[0_-5px_15px_rgba(0,0,0,0.3)] border-t border-slate-600">
-                <tr>
-                     {/* Side A Totals */}
-                    <td colSpan={hasTrackingData ? 3 : 2} className="p-3 text-xs font-bold text-slate-400 text-center">
-                        جمع ستون ({comparisonMode ? (totals as any).countA : (matchedTotals?.debitA||0) + (matchedTotals?.creditA||0)})
-                    </td>
-                    <td className="p-3 text-xs font-mono font-bold text-amber-400 border-x border-slate-700">
-                        {currencyFormatter.format(comparisonMode ? (totals as any).debitA : matchedTotals?.debitA || 0)}
-                    </td>
-                    <td className="p-3 text-xs font-mono font-bold text-sky-400">
-                        {currencyFormatter.format(comparisonMode ? (totals as any).creditA : matchedTotals?.creditA || 0)}
-                    </td>
-                    
-                    <td className="bg-slate-900 w-1"></td>
-
-                     {/* Side B Totals */}
-                    <td colSpan={hasTrackingData ? 3 : 2} className="p-3 text-xs font-bold text-slate-400 text-center">
-                        جمع ستون ({comparisonMode ? (totals as any).countB : (matchedTotals?.debitB||0) + (matchedTotals?.creditB||0)})
-                    </td>
-                    <td className="p-3 text-xs font-mono font-bold text-amber-400 border-x border-slate-700">
-                        {currencyFormatter.format(comparisonMode ? (totals as any).debitB : matchedTotals?.debitB || 0)}
-                    </td>
-                    <td className="p-3 text-xs font-mono font-bold text-sky-400">
-                        {currencyFormatter.format(comparisonMode ? (totals as any).creditB : matchedTotals?.creditB || 0)}
-                    </td>
-                </tr>
-            </tfoot>
-        )}
       </table>
-
-      {((isUnmatched && !comparisonMode && filteredUnmatched.length === 0) || 
-        (!isUnmatched && !comparisonMode && filteredMatched.length === 0) ||
-        (comparisonMode && filteredSideA.length === 0 && filteredSideB.length === 0)) && (
-        <div className="text-center py-12 text-slate-500 bg-slate-800/10">
-          <p>هیچ موردی با فیلترهای فعلی یافت نشد.</p>
+      {((isUnmatched && unmatchedData?.length === 0) || (!isUnmatched && matchedData?.length === 0)) && (
+        <div className="text-center py-8 text-slate-500">
+          <p>هیچ موردی برای نمایش وجود ندارد.</p>
         </div>
       )}
     </div>

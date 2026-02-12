@@ -42,38 +42,38 @@ const calculateTotals = (transactions: Transaction[]): Totals => {
 
 const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string, totals: Totals, showTracking: boolean }> = ({ transactions, partyName, totals, showTracking }) => {
   return (
-    <div className="flex-1 min-w-0">
-      <h3 className="text-center font-bold text-lg mb-2 py-2 bg-gray-200 border-x border-t border-gray-400">{partyName}</h3>
-      <table className="w-full text-sm border-collapse border border-gray-400">
+    <div className="flex-1 min-w-0 border border-gray-400 rounded-lg overflow-hidden">
+      <h3 className="text-center font-bold text-lg py-2 bg-gray-200 border-b border-gray-400">{partyName}</h3>
+      <table className="w-full text-sm border-collapse">
         <thead>
-          <tr className="bg-gray-100">
-            {showTracking && <th className="border border-gray-300 p-2 font-semibold">ردگیری</th>}
-            <th className="border border-gray-300 p-2 font-semibold">تاریخ</th>
-            <th className="border border-gray-300 p-2 font-semibold">شرح</th>
-            <th className="border border-gray-300 p-2 font-semibold">بدهکار</th>
-            <th className="border border-gray-300 p-2 font-semibold">بستانکار</th>
+          <tr className="bg-gray-100 border-b border-gray-300">
+            {showTracking && <th className="p-2 font-semibold text-center border-l border-gray-300 w-24">ردگیری</th>}
+            <th className="p-2 font-semibold text-center border-l border-gray-300 w-24">تاریخ</th>
+            <th className="p-2 font-semibold text-right border-l border-gray-300">شرح</th>
+            <th className="p-2 font-semibold text-left border-l border-gray-300 w-28">بدهکار</th>
+            <th className="p-2 font-semibold text-left w-28">بستانکار</th>
           </tr>
         </thead>
         <tbody>
           {transactions.length > 0 ? transactions.map((t, index) => (
-            <tr key={t.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-              {showTracking && <td className="border border-gray-300 p-2 text-center">{t.tracking || ''}</td>}
-              <td className="border border-gray-300 p-2 text-center">{formatDateForPrint(t.date)}</td>
-              <td className="border border-gray-300 p-2">{t.description}</td>
-              <td className="border border-gray-300 p-2 text-left font-mono">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
-              <td className="border border-gray-300 p-2 text-left font-mono">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
+            <tr key={t.id} className={`border-b border-gray-200 last:border-0 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+              {showTracking && <td className="p-2 text-center border-l border-gray-200 text-xs">{t.tracking || ''}</td>}
+              <td className="p-2 text-center border-l border-gray-200 text-xs">{formatDateForPrint(t.date)}</td>
+              <td className="p-2 text-right border-l border-gray-200 text-xs">{t.description}</td>
+              <td className="p-2 text-left font-mono border-l border-gray-200 text-xs">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
+              <td className="p-2 text-left font-mono text-xs">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
             </tr>
           )) : (
             <tr>
-                <td colSpan={showTracking ? 5 : 4} className="text-center p-4 text-gray-500 border border-gray-300">موردی یافت نشد.</td>
+                <td colSpan={showTracking ? 5 : 4} className="text-center p-4 text-gray-500">موردی یافت نشد.</td>
             </tr>
           )}
         </tbody>
         <tfoot>
-            <tr className="bg-gray-200 font-bold">
-                <td colSpan={showTracking ? 3 : 2} className="border border-gray-300 p-2 text-center">جمع اقلام باز</td>
-                <td className="border border-gray-300 p-2 text-left font-mono">{currencyFormatter.format(totals.debit)}</td>
-                <td className="border border-gray-300 p-2 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
+            <tr className="bg-gray-200 font-bold border-t border-gray-400">
+                <td colSpan={showTracking ? 3 : 2} className="p-2 text-center border-l border-gray-400">جمع اقلام باز</td>
+                <td className="p-2 text-left font-mono border-l border-gray-400">{currencyFormatter.format(totals.debit)}</td>
+                <td className="p-2 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
             </tr>
         </tfoot>
       </table>
@@ -86,9 +86,9 @@ const SimpleSummary: React.FC<{ totalsA: Totals, totalsB: Totals, nameA: string,
     const netB = totalsB.debit - totalsB.credit;
     
     return (
-        <div className="mt-8 border-t-2 border-gray-400 pt-6">
+        <div className="mt-8 border-t-2 border-gray-400 pt-6 break-inside-avoid">
             <h2 className="text-xl font-bold text-center mb-4">خلاصه وضعیت اقلام باز</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-center">
+            <div className="grid grid-cols-2 gap-8 text-center">
                 <div className="border border-gray-300 rounded p-4">
                     <h4 className="font-bold text-lg mb-2">{nameA}</h4>
                     <p>جمع بدهکار باز: <span className="font-mono">{currencyFormatter.format(totalsA.debit)}</span></p>
@@ -121,21 +121,11 @@ const StandardReconciliationView: React.FC<{
     const totalsA = calculateTotals(unmatchedA);
     const totalsB = calculateTotals(unmatchedB);
 
-    // --- LOGIC CORRECTION ---
-    // If Book Balance is DEBIT: Add Credits in Bank (missing in Book), Deduct Debits in Bank (missing in Book) is WRONG.
-    // If Book Balance (Debit Nature):
-    //    Add: Items that *increase* Debit (Debits in Bank not in Book).
-    //    Less: Items that *decrease* Debit (Credits in Bank not in Book).
-    //
-    // Actually, it's easier to think about "What is in B but not in A".
-    // Adjusted A = Balance A + (Unmatched B items matching A's nature) - (Unmatched B items opposite to A's nature).
-    
-    // Side A Calculations
     const isDebitA = balanceA.type === 'debit';
     const natureNameA = isDebitA ? 'بدهکار' : 'بستانکار';
     
-    const addAmountA = isDebitA ? totalsB.debit : totalsB.credit; // If I am Debit, add unmatched Debits from other side
-    const lessAmountA = isDebitA ? totalsB.credit : totalsB.debit; // If I am Debit, deduct unmatched Credits from other side
+    const addAmountA = isDebitA ? totalsB.debit : totalsB.credit; 
+    const lessAmountA = isDebitA ? totalsB.credit : totalsB.debit; 
     const addLabelA = isDebitA ? `اقلام بدهکار باز در ${nameB}` : `اقلام بستانکار باز در ${nameB}`;
     const lessLabelA = isDebitA ? `اقلام بستانکار باز در ${nameB}` : `اقلام بدهکار باز در ${nameB}`;
     
@@ -143,7 +133,6 @@ const StandardReconciliationView: React.FC<{
     const adjustedAbsA = Math.abs(adjustedValA);
     const adjustedTypeA = adjustedValA >= 0 ? natureNameA : (isDebitA ? 'بستانکار' : 'بدهکار');
 
-    // Side B Calculations
     const isDebitB = balanceB.type === 'debit';
     const natureNameB = isDebitB ? 'بدهکار' : 'بستانکار';
 
@@ -156,14 +145,12 @@ const StandardReconciliationView: React.FC<{
     const adjustedAbsB = Math.abs(adjustedValB);
     const adjustedTypeB = adjustedValB >= 0 ? natureNameB : (isDebitB ? 'بستانکار' : 'بدهکار');
 
-    const difference = Math.abs(adjustedValA - adjustedValB); // Assuming nature matching logic (complex if one flips sign)
-    // Simplified diff check: just check absolute adjusted amounts
     const isBalanced = Math.abs(adjustedAbsA - adjustedAbsB) < TOLERANCE;
     
     return (
-        <div className="mt-8 border-t-2 border-gray-400 pt-6">
-             <h2 className="text-xl font-bold text-center mb-4">صورت مغایرت بانکی (استاندارد)</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="mt-8 border-t-2 border-gray-400 pt-6 break-inside-avoid">
+             <h2 className="text-xl font-bold text-center mb-4">صورت مغایرت استاندارد</h2>
+            <div className="grid grid-cols-2 gap-6">
                 {/* Side A Reconciliation */}
                 <div className="border border-gray-300 p-4 rounded-lg">
                     <table className="w-full text-sm">
@@ -260,10 +247,10 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
   const hasBalances = balances && balances.balanceA && balances.balanceB;
 
   return (
-    <div id="print-area" className="p-8 bg-white text-black" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
-      <div className="w-full max-w-4xl mx-auto border-2 border-gray-500 p-6">
+    <div id="print-area" className="p-6 bg-white text-black" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
+      <div className="w-full mx-auto border-2 border-gray-500 p-6">
         <header className="text-center mb-8 pb-4 border-b-2 border-gray-400">
-          <h1 className="text-3xl font-bold">صورت مغایرت حساب</h1>
+          <h1 className="text-3xl font-bold">صورت مغایرت استاندارد</h1>
           <p className="text-lg mt-2">
             مابین <strong>{partyAName}</strong> و <strong>{partyBName}</strong>
           </p>
@@ -272,13 +259,13 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
         
         <main>
             {printType === 'full' && (
-                <>
+                <div className="mb-8">
                     <h2 className="text-xl font-bold text-center mb-4">اقلام باز (مغایرت)</h2>
-                    <div className="flex flex-col md:flex-row-reverse gap-4">
+                    <div className="grid grid-cols-2 gap-4">
                         <UnmatchedTable transactions={results.unmatchedA} partyName={partyAName} totals={totalsA} showTracking={hasTrackingData} />
                         <UnmatchedTable transactions={results.unmatchedB} partyName={partyBName} totals={totalsB} showTracking={hasTrackingData} />
                     </div>
-                </>
+                </div>
             )}
           
             {hasBalances ? (
@@ -295,7 +282,7 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
             )}
         </main>
 
-        <footer className="mt-24 text-sm text-gray-800">
+        <footer className="mt-24 text-sm text-gray-800 break-inside-avoid">
             <div className="flex justify-around">
               <div className="text-center">
                   <p className="mb-12 border-b border-gray-400 min-w-[150px]">&nbsp;</p>

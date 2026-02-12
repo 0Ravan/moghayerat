@@ -29,7 +29,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
     if (printWindow) {
-      printWindow.document.write('<html><head><title>صورت مغایرت حساب</title>');
+      printWindow.document.write('<html><head><title>صورت مغایرت استاندارد</title>');
       // Copy styles from main window to print window
       Array.from(document.styleSheets).forEach(styleSheet => {
           try {
@@ -82,7 +82,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
                  <div className="space-y-4">
                     <div>
                     <label htmlFor="partyA" className="block text-sm font-medium text-slate-300 mb-1">
-                        عنوان طرف اول
+                        نام شرکت / موسسه (شما)
                     </label>
                     <input
                         type="text"
@@ -90,11 +90,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
                         value={partyAName}
                         onChange={(e) => setPartyAName(e.target.value)}
                         className="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                        placeholder="نام شرکت خود را وارد کنید"
                     />
                     </div>
                     <div>
                     <label htmlFor="partyB" className="block text-sm font-medium text-slate-300 mb-1">
-                        عنوان طرف دوم
+                        نام طرف حساب (بانک / مشتری)
                     </label>
                     <input
                         type="text"
@@ -102,6 +103,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
                         value={partyBName}
                         onChange={(e) => setPartyBName(e.target.value)}
                         className="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                        placeholder="نام بانک یا طرف حساب را وارد کنید"
                     />
                     </div>
                 </div>

@@ -39,8 +39,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>(groupingMode);
   
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
+
+  useEffect(() => {
+      setLocalGroupingMode(groupingMode);
+  }, [groupingMode]);
 
   const currentTabTransactions = useMemo(() => {
       if (activeTab === 'unmatchedA') return results.unmatchedA;
@@ -50,7 +55,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       if (activeTab === 'matched') {
           return results.matched.flatMap(m => m.type === 'one-to-one' ? [m.a] : m.a);
       }
-      if (activeTab === 'mirror_unmatched') return []; // Handled by comparisonMode
       return [];
   }, [activeTab, results, allRowsA, allRowsB]);
 
@@ -83,6 +87,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       });
   };
 
+  const getTabClass = (tabName: Tab) => 
+    `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 ${
+      activeTab === tabName 
+        ? 'bg-slate-800 text-cyan-400 border-b-2 border-cyan-400' 
+        : 'text-slate-400 hover:bg-slate-800'
+    }`;
+
   const handleExportToExcel = () => {
     const XLSX = window.XLSX;
     if (!XLSX) {
@@ -91,259 +102,192 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }
 
     const wb = XLSX.utils.book_new();
-    wb.Workbook = { Views: [{ RTL: true }] }; // Global RTL setting attempt
+    wb.Workbook = { Views: [{ RTL: true }] }; 
 
-    // Helper to enforce RTL on a worksheet
+    // Helper to enforce RTL
     const setRTL = (ws: any) => {
         if (!ws['!views']) ws['!views'] = [];
         ws['!views'].push({ rightToLeft: true });
         return ws;
     };
 
-    // 1. Matched Items - ALL (Mirror View)
-    const matchedSheetData: any[][] = [];
-    matchedSheetData.push([`موارد منطبق (کلی) - ${fileAName}`, '', '', '', '', '', `موارد منطبق (کلی) - ${fileBName}`, '', '', '', '']);
-    matchedSheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', '|', 'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
+    // Helper to generate sheet data
+    const generateSheetData = (data: Transaction[], sheetName: string, isDailyMode: boolean) => {
+        if (isDailyMode) {
+            // Group by Date
+            const groups: Record<string, Transaction[]> = {};
+            const dateKeys: string[] = [];
+            data.forEach(t => {
+                const k = t.originalDate;
+                if (!groups[k]) { groups[k] = []; dateKeys.push(k); }
+                groups[k].push(t);
+            });
+            dateKeys.sort();
 
-    results.matched.forEach(m => {
-        if (m.type === 'one-to-one') {
-            matchedSheetData.push([
-                m.a.row, m.a.tracking||'', m.a.originalDate, m.a.description, m.a.debit, m.a.credit, '|',
-                m.b.row, m.b.tracking||'', m.b.originalDate, m.b.description, m.b.debit, m.b.credit
-            ]);
-        } else {
-             // For groups, list Side A, then Side B (simplified)
-            const sideA = m.a;
-            const sideB = m.b;
-            const maxLen = Math.max(sideA.length, sideB.length);
-            for(let i=0; i<maxLen; i++) {
-                const rowA = sideA[i] || {} as Partial<Transaction>;
-                const rowB = sideB[i] || {} as Partial<Transaction>;
-                matchedSheetData.push([
-                    rowA.row||'', rowA.tracking||'', rowA.originalDate||'', rowA.description||'', rowA.debit||'', rowA.credit||'', '|',
-                    rowB.row||'', rowB.tracking||'', rowB.originalDate||'', rowB.description||'', rowB.debit||'', rowB.credit||''
-                ]);
-            }
-        }
-    });
-
-    // Add Matched Sheet
-    let wsMatched = XLSX.utils.aoa_to_sheet(matchedSheetData);
-    wsMatched = setRTL(wsMatched);
-    wsMatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
-    XLSX.utils.book_append_sheet(wb, wsMatched, "لیست کامل موارد منطبق");
-
-    // 2. Unmatched Items - ALL (Mirror View)
-    const unmatchedSheetData: any[][] = [];
-    unmatchedSheetData.push([`مغایرت‌های ${fileAName}`, '', '', '', '', '', `مغایرت‌های ${fileBName}`, '', '', '', '']);
-    unmatchedSheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', '|', 'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
-
-    const maxUnmatched = Math.max(results.unmatchedA.length, results.unmatchedB.length);
-    for(let i=0; i<maxUnmatched; i++) {
-        const rowA = results.unmatchedA[i] || {} as Partial<Transaction>;
-        const rowB = results.unmatchedB[i] || {} as Partial<Transaction>;
-         unmatchedSheetData.push([
-            rowA.row||'', rowA.tracking||'', rowA.originalDate||'', rowA.description||'', rowA.debit||'', rowA.credit||'', '|',
-            rowB.row||'', rowB.tracking||'', rowB.originalDate||'', rowB.description||'', rowB.debit||'', rowB.credit||''
-        ]);
-    }
-
-    // Add Unmatched Sheet
-    let wsUnmatched = XLSX.utils.aoa_to_sheet(unmatchedSheetData);
-    wsUnmatched = setRTL(wsUnmatched);
-    wsUnmatched['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 2 }, { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 30 }, { wch: 15 }, { wch: 15 }];
-    XLSX.utils.book_append_sheet(wb, wsUnmatched, "لیست کامل مغایرت‌ها");
-
-
-    // 3. Existing Monthly Sheets Logic
-    const processSide = (transactions: Transaction[], sideLabel: string) => {
-        const months = [...new Set(transactions.map(t => t.monthIndex))].filter(m => m && m >=1 && m <=12).sort((a,b) => (a as number) - (b as number));
-        
-        if (months.length === 0) return;
-
-        months.forEach(monthIndex => {
-            const monthName = PERSIAN_MONTHS[(monthIndex as number) - 1];
-            const monthData = transactions.filter(t => t.monthIndex === monthIndex);
+            const aoa: any[][] = [];
             
-            const sheetData: any[][] = [];
-            
-            sheetData.push([`${sideLabel} - ${monthName}`]);
-            sheetData.push([]); 
+            dateKeys.forEach(date => {
+                const group = groups[date];
+                const totalDebit = group.reduce((acc, t) => acc + t.debit, 0);
+                const totalCredit = group.reduce((acc, t) => acc + t.credit, 0);
 
-            if (groupingMode === 'daily') {
-                const days: Record<string, Transaction[]> = {};
-                monthData.forEach(t => {
-                    const dateStr = t.originalDate;
-                    if (!days[dateStr]) days[dateStr] = [];
-                    days[dateStr].push(t);
-                });
-                
-                const sortedDays = Object.keys(days).sort();
-                
-                sortedDays.forEach(day => {
-                    sheetData.push([`تاریخ: ${day}`]);
-                    sheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
-                    
-                    days[day].forEach(t => {
-                         sheetData.push([t.row, t.tracking || '', t.originalDate, t.description, t.debit, t.credit]);
-                    });
-                    
-                    sheetData.push([]); 
-                    sheetData.push([]); 
+                aoa.push([`تاریخ: ${date}`, '', '', '', '', '']); // Date Header
+                aoa.push(['ردیف', 'ردگیری', 'شرح', 'بدهکار', 'بستانکار']); // Headers
+
+                group.forEach(t => {
+                    aoa.push([
+                        t.row,
+                        t.tracking || '',
+                        t.description,
+                        t.debit,
+                        t.credit
+                    ]);
                 });
 
-            } else {
-                 sheetData.push(['ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار']);
-                 monthData.forEach(t => {
-                        sheetData.push([t.row, t.tracking || '', t.originalDate, t.description, t.debit, t.credit]);
-                 });
-            }
+                // Subtotal Row
+                aoa.push(['جمع روز', '', '', totalDebit, totalCredit]);
+                aoa.push([]); // Spacer
+            });
 
-            let ws = XLSX.utils.aoa_to_sheet(sheetData);
-            ws = setRTL(ws);
-
-            // Set column widths
-            ws['!cols'] = [
-                { wch: 8 },  // Row
-                { wch: 15 }, // Tracking
-                { wch: 15 }, // Date
-                { wch: 40 }, // Desc
-                { wch: 15 }, // Debit
-                { wch: 15 }  // Credit
-            ];
-
-            const sheetName = `${sideLabel}-${monthName}`.substring(0, 30);
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            setRTL(ws);
             XLSX.utils.book_append_sheet(wb, ws, sheetName);
-        });
-    }
 
-    processSide(results.unmatchedA, "اول");
-    processSide(results.unmatchedB, "دوم");
+        } else {
+            // Standard List Mode
+            const wsData = data.map(t => ({
+                'ردیف': t.row,
+                'ردگیری': t.tracking || '',
+                'تاریخ': t.originalDate,
+                'شرح': t.description,
+                'بدهکار': t.debit,
+                'بستانکار': t.credit,
+            }));
+            const ws = XLSX.utils.json_to_sheet(wsData);
+            setRTL(ws);
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        }
+    };
 
-    XLSX.writeFile(wb, "صورت_مغایرت_جامع.xlsx");
+    generateSheetData(results.unmatchedA, `مغایرت ${fileAName.substring(0, 10)}`, localGroupingMode === 'daily');
+    generateSheetData(results.unmatchedB, `مغایرت ${fileBName.substring(0, 10)}`, localGroupingMode === 'daily');
+
+    XLSX.writeFile(wb, `صورت_مغایرت_${localGroupingMode === 'daily' ? 'روزانه' : 'کلی'}.xlsx`);
   };
 
   return (
     <>
-      <div className="bg-slate-900/80 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl overflow-hidden">
-        <div className="bg-slate-950/50 p-2 border-b border-slate-800 flex flex-wrap justify-between items-center gap-4">
-            {/* Main Tabs */}
-            <div className="flex bg-slate-900 rounded-lg p-1 gap-1 flex-wrap">
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedA' ? 'bg-rose-500/20 text-rose-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedA')}>
-                    مغایرت {fileAName} <span className="mr-1 bg-rose-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedA.length}</span>
+      <div className="bg-slate-800 rounded-lg p-1 sm:p-2">
+        <div className="flex flex-wrap border-b border-slate-700 mb-4 justify-between items-center gap-2">
+            {/* Tabs */}
+            <div className="flex overflow-x-auto">
+                <button className={getTabClass('unmatchedA')} onClick={() => setActiveTab('unmatchedA')}>
+                مغایرت در {fileAName} ({results.unmatchedA.length})
                 </button>
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'unmatchedB' ? 'bg-orange-500/20 text-orange-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('unmatchedB')}>
-                    مغایرت {fileBName} <span className="mr-1 bg-orange-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.unmatchedB.length}</span>
+                <button className={getTabClass('unmatchedB')} onClick={() => setActiveTab('unmatchedB')}>
+                مغایرت در {fileBName} ({results.unmatchedB.length})
                 </button>
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'mirror_unmatched' ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('mirror_unmatched')}>
-                    گزارش تطبیق جامع
+                <button className={getTabClass('matched')} onClick={() => setActiveTab('matched')}>
+                موارد منطبق ({results.matched.length})
                 </button>
-                <div className="w-px h-6 bg-slate-700 mx-1"></div>
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'matched' ? 'bg-emerald-500/20 text-emerald-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('matched')}>
-                    موارد منطبق <span className="mr-1 bg-emerald-500/20 px-1.5 py-0.5 rounded-full text-[10px]">{results.matched.length}</span>
+                <button className={getTabClass('allA')} onClick={() => setActiveTab('allA')}>
+                کل {fileAName}
                 </button>
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'allA' ? 'bg-blue-500/20 text-blue-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('allA')}>
-                    دفتر کامل {fileAName}
-                </button>
-                <button className={`px-3 py-2 text-xs font-bold rounded-md transition-all ${activeTab === 'allB' ? 'bg-blue-500/20 text-blue-400 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setActiveTab('allB')}>
-                    دفتر کامل {fileBName}
+                <button className={getTabClass('allB')} onClick={() => setActiveTab('allB')}>
+                کل {fileBName}
                 </button>
             </div>
             
             {/* Action Buttons */}
-            <div className="flex gap-2">
+            <div className="p-2 flex gap-2 items-center flex-wrap">
+                {/* Grouping Toggle */}
+                <div className="flex items-center bg-slate-900 rounded-lg p-1 mr-2 border border-slate-700">
+                    <button 
+                        onClick={() => setLocalGroupingMode('monthly')}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'monthly' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                    >
+                        عادی
+                    </button>
+                    <button 
+                        onClick={() => setLocalGroupingMode('daily')}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'daily' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                    >
+                        روزانه
+                    </button>
+                </div>
+
                 <button
                     onClick={onAdvancedReconcile}
                     disabled={isAdvancedReconciling || (results.unmatchedA.length === 0 && results.unmatchedB.length === 0)}
-                    className="px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 text-white rounded-lg text-xs font-bold transition-colors disabled:opacity-50 flex items-center gap-2"
+                    className="px-3 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors duration-200 text-xs font-semibold disabled:bg-slate-600 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                     {isAdvancedReconciling && <Spinner />}
                     {isAdvancedReconciling ? '...' : 'تطبیق تجمعی'}
                 </button>
                 <button 
                     onClick={handleExportToExcel}
-                    className="px-3 py-1.5 bg-green-600/80 hover:bg-green-600 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-green-900/20"
+                    className="px-3 py-1.5 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200 text-xs font-semibold"
                 >
-                    خروجی اکسل جامع
+                    خروجی اکسل
                 </button>
                 <button 
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="px-3 py-1.5 bg-sky-600/80 hover:bg-sky-600 text-white rounded-lg text-xs font-bold transition-colors"
+                    className="px-3 py-1.5 bg-sky-600 text-white rounded-md hover:bg-sky-700 transition-colors duration-200 text-xs font-semibold"
                 >
                     چاپ
                 </button>
             </div>
         </div>
         
-        {/* --- MONTHLY FILTER BAR --- */}
-        {availableMonths.length > 0 && activeTab !== 'mirror_unmatched' && (
-            <div className="bg-slate-900/30 border-b border-slate-800 px-4 py-2 overflow-x-auto custom-scrollbar">
-                <div className="flex items-center gap-2">
-                     <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">فیلتر ماه:</span>
-                     <button 
-                            onClick={() => setSelectedMonth('all')}
-                            className={`px-3 py-1 text-xs rounded-full border transition-all ${
-                                selectedMonth === 'all' 
-                                ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' 
-                                : 'border-transparent text-slate-400 hover:bg-slate-800'
-                            }`}
-                        >
-                            کل دوره
+        {/* Monthly Filter Bar */}
+        {availableMonths.length > 0 && (
+            <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-slate-900/50 rounded-lg">
+                <span className="text-xs text-slate-500 font-bold ml-2">فیلتر ماه:</span>
+                <button 
+                    onClick={() => setSelectedMonth('all')}
+                    className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === 'all' ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' : 'border-slate-700 text-slate-400 hover:bg-slate-800'}`}
+                >
+                    کل دوره
+                </button>
+                {availableMonths.map(m => (
+                    <button
+                        key={m}
+                        onClick={() => setSelectedMonth(m)}
+                        className={`px-3 py-1 text-xs rounded-full border transition-all whitespace-nowrap ${selectedMonth === m ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' : 'border-slate-700 text-slate-400 hover:bg-slate-800'}`}
+                    >
+                        {PERSIAN_MONTHS[m - 1]}
                     </button>
-                    {availableMonths.map(m => (
-                        <button
-                            key={m}
-                            onClick={() => setSelectedMonth(m)}
-                            className={`px-3 py-1 text-xs rounded-full border transition-all ${
-                                selectedMonth === m 
-                                ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400' 
-                                : 'border-transparent text-slate-400 hover:bg-slate-800'
-                            }`}
-                        >
-                            {PERSIAN_MONTHS[m - 1]}
-                        </button>
-                    ))}
-                </div>
+                ))}
             </div>
         )}
 
-        <div className="p-0">
+        <div className="p-0 sm:p-2">
           {activeTab === 'matched' && (
             <TransactionTable 
               matchedData={filterMatchedByMonth(results.matched)}
               fileAName={fileAName}
               fileBName={fileBName}
-              groupingMode={groupingMode}
+              groupingMode={localGroupingMode}
             />
           )}
           {activeTab === 'unmatchedA' && (
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
+              getAiSuggestion={getAiSuggestion}
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
-              groupingMode={groupingMode}
+              groupingMode={localGroupingMode}
             />
           )}
           {activeTab === 'unmatchedB' && (
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
+              getAiSuggestion={getAiSuggestion}
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
-              groupingMode={groupingMode}
-            />
-          )}
-          {activeTab === 'mirror_unmatched' && (
-            <TransactionTable
-               // We pass Unmatched A as "unmatchedData" and Unmatched B as "potentialMatches"
-               // comparisonMode tells the table to render them side-by-side
-               unmatchedData={results.unmatchedA}
-               potentialMatches={results.unmatchedB}
-               comparisonMode={true}
-               fileAName={fileAName}
-               fileBName={fileBName}
-               tableName="نمای جامع مغایرت‌های طرفین"
+              groupingMode={localGroupingMode}
             />
           )}
           {activeTab === 'allA' && (
@@ -351,7 +295,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(allRowsA)}
               isUnmatched
               tableName={`کل گردش: ${fileAName}`}
-              groupingMode={groupingMode}
+              groupingMode={localGroupingMode}
             />
           )}
           {activeTab === 'allB' && (
@@ -359,7 +303,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(allRowsB)}
               isUnmatched
               tableName={`کل گردش: ${fileBName}`}
-              groupingMode={groupingMode}
+              groupingMode={localGroupingMode}
             />
           )}
         </div>
