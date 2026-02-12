@@ -42,26 +42,33 @@ const calculateTotals = (transactions: Transaction[]): Totals => {
 
 const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string, totals: Totals, showTracking: boolean }> = ({ transactions, partyName, totals, showTracking }) => {
   return (
-    <div className="flex-1 min-w-0 border border-gray-400 rounded-lg overflow-hidden">
+    <div className="flex-1 min-w-0 border border-gray-400 overflow-hidden" style={{ width: '50%' }}>
       <h3 className="text-center font-bold text-lg py-2 bg-gray-200 border-b border-gray-400">{partyName}</h3>
-      <table className="w-full text-sm border-collapse">
+      <table className="w-full text-sm border-collapse table-fixed">
+        <colgroup>
+           {showTracking && <col style={{width: '15%'}} />}
+           <col style={{width: '15%'}} />
+           <col style={{width: '30%'}} />
+           <col style={{width: '20%'}} />
+           <col style={{width: '20%'}} />
+        </colgroup>
         <thead>
           <tr className="bg-gray-100 border-b border-gray-300">
-            {showTracking && <th className="p-2 font-semibold text-center border-l border-gray-300 w-24">ردگیری</th>}
-            <th className="p-2 font-semibold text-center border-l border-gray-300 w-24">تاریخ</th>
-            <th className="p-2 font-semibold text-right border-l border-gray-300">شرح</th>
-            <th className="p-2 font-semibold text-left border-l border-gray-300 w-28">بدهکار</th>
-            <th className="p-2 font-semibold text-left w-28">بستانکار</th>
+            {showTracking && <th className="p-1 font-semibold text-center border-l border-gray-300">ردگیری</th>}
+            <th className="p-1 font-semibold text-center border-l border-gray-300">تاریخ</th>
+            <th className="p-1 font-semibold text-right border-l border-gray-300">شرح</th>
+            <th className="p-1 font-semibold text-left border-l border-gray-300">بدهکار</th>
+            <th className="p-1 font-semibold text-left">بستانکار</th>
           </tr>
         </thead>
         <tbody>
           {transactions.length > 0 ? transactions.map((t, index) => (
             <tr key={t.id} className={`border-b border-gray-200 last:border-0 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
-              {showTracking && <td className="p-2 text-center border-l border-gray-200 text-xs">{t.tracking || ''}</td>}
-              <td className="p-2 text-center border-l border-gray-200 text-xs">{formatDateForPrint(t.date)}</td>
-              <td className="p-2 text-right border-l border-gray-200 text-xs">{t.description}</td>
-              <td className="p-2 text-left font-mono border-l border-gray-200 text-xs">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
-              <td className="p-2 text-left font-mono text-xs">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
+              {showTracking && <td className="p-1 text-center border-l border-gray-200 text-xs truncate">{t.tracking || ''}</td>}
+              <td className="p-1 text-center border-l border-gray-200 text-xs whitespace-nowrap">{formatDateForPrint(t.date)}</td>
+              <td className="p-1 text-right border-l border-gray-200 text-xs truncate">{t.description}</td>
+              <td className="p-1 text-left font-mono border-l border-gray-200 text-xs">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
+              <td className="p-1 text-left font-mono text-xs">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
             </tr>
           )) : (
             <tr>
@@ -70,7 +77,7 @@ const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string,
           )}
         </tbody>
         <tfoot>
-            <tr className="bg-gray-200 font-bold border-t border-gray-400">
+            <tr className="bg-gray-200 font-bold border-t border-gray-400 text-xs">
                 <td colSpan={showTracking ? 3 : 2} className="p-2 text-center border-l border-gray-400">جمع اقلام باز</td>
                 <td className="p-2 text-left font-mono border-l border-gray-400">{currencyFormatter.format(totals.debit)}</td>
                 <td className="p-2 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
@@ -88,8 +95,8 @@ const SimpleSummary: React.FC<{ totalsA: Totals, totalsB: Totals, nameA: string,
     return (
         <div className="mt-8 border-t-2 border-gray-400 pt-6 break-inside-avoid">
             <h2 className="text-xl font-bold text-center mb-4">خلاصه وضعیت اقلام باز</h2>
-            <div className="grid grid-cols-2 gap-8 text-center">
-                <div className="border border-gray-300 rounded p-4">
+            <div className="flex gap-8 text-center justify-center">
+                <div className="border border-gray-300 rounded p-4 w-1/2">
                     <h4 className="font-bold text-lg mb-2">{nameA}</h4>
                     <p>جمع بدهکار باز: <span className="font-mono">{currencyFormatter.format(totalsA.debit)}</span></p>
                     <p>جمع بستانکار باز: <span className="font-mono">{currencyFormatter.format(totalsA.credit)}</span></p>
@@ -97,7 +104,7 @@ const SimpleSummary: React.FC<{ totalsA: Totals, totalsB: Totals, nameA: string,
                         خالص مغایرت: <span className="font-mono">{currencyFormatter.format(Math.abs(netA))} ({netA >= 0 ? 'بدهکار' : 'بستانکار'})</span>
                     </p>
                 </div>
-                 <div className="border border-gray-300 rounded p-4">
+                 <div className="border border-gray-300 rounded p-4 w-1/2">
                     <h4 className="font-bold text-lg mb-2">{nameB}</h4>
                     <p>جمع بدهکار باز: <span className="font-mono">{currencyFormatter.format(totalsB.debit)}</span></p>
                     <p>جمع بستانکار باز: <span className="font-mono">{currencyFormatter.format(totalsB.credit)}</span></p>
@@ -150,9 +157,9 @@ const StandardReconciliationView: React.FC<{
     return (
         <div className="mt-8 border-t-2 border-gray-400 pt-6 break-inside-avoid">
              <h2 className="text-xl font-bold text-center mb-4">صورت مغایرت استاندارد</h2>
-            <div className="grid grid-cols-2 gap-6">
+            <div className="flex gap-6">
                 {/* Side A Reconciliation */}
-                <div className="border border-gray-300 p-4 rounded-lg">
+                <div className="border border-gray-300 p-4 rounded-lg w-1/2">
                     <table className="w-full text-sm">
                         <tbody>
                             <tr>
@@ -182,7 +189,7 @@ const StandardReconciliationView: React.FC<{
                 </div>
 
                 {/* Side B Reconciliation */}
-                 <div className="border border-gray-300 p-4 rounded-lg">
+                 <div className="border border-gray-300 p-4 rounded-lg w-1/2">
                     <table className="w-full text-sm">
                         <tbody>
                             <tr>
@@ -247,7 +254,7 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
   const hasBalances = balances && balances.balanceA && balances.balanceB;
 
   return (
-    <div id="print-area" className="p-6 bg-white text-black" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
+    <div id="print-area" className="p-6 bg-white text-black w-full" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
       <div className="w-full mx-auto border-2 border-gray-500 p-6">
         <header className="text-center mb-8 pb-4 border-b-2 border-gray-400">
           <h1 className="text-3xl font-bold">صورت مغایرت استاندارد</h1>
@@ -261,7 +268,7 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
             {printType === 'full' && (
                 <div className="mb-8">
                     <h2 className="text-xl font-bold text-center mb-4">اقلام باز (مغایرت)</h2>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="flex gap-4 w-full">
                         <UnmatchedTable transactions={results.unmatchedA} partyName={partyAName} totals={totalsA} showTracking={hasTrackingData} />
                         <UnmatchedTable transactions={results.unmatchedB} partyName={partyBName} totals={totalsB} showTracking={hasTrackingData} />
                     </div>

@@ -6,9 +6,8 @@ import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
 import { BalanceInput } from './components/BalanceInput';
 import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
-import { suggestMatch } from './services/geminiService';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
-import { LogoIcon, SettingsIcon, ChevronLeftIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
+import { LogoIcon, SettingsIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
 
 const initialReconOptions: ReconOptionsType = {
   matchType: 'cross',
@@ -72,6 +71,10 @@ export default function App() {
   const [isAdvancedReconciling, setIsAdvancedReconciling] = useState<boolean>(false);
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
+  
+  // Naming State
+  const [companyName, setCompanyName] = useState('شرکت من');
+  const [counterpartyName, setCounterpartyName] = useState('بانک / طرف حساب');
   
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -201,7 +204,7 @@ export default function App() {
                             <div className="w-full">
                                 <FileUpload 
                                     id="file-a" 
-                                    title="فایل اول (مرجع)" 
+                                    title="فایل اول (مرجع / دفاتر)" 
                                     onFileParsed={handleFileA}
                                     fileData={fileA}
                                     onClear={() => { setFileA(null); setBalances(b => ({...b, balanceA: undefined})); }}
@@ -210,7 +213,7 @@ export default function App() {
                             <div className="w-full">
                                 <FileUpload 
                                     id="file-b" 
-                                    title="فایل دوم (دفاتر)" 
+                                    title="فایل دوم (بانک / طرف حساب)" 
                                     onFileParsed={handleFileB}
                                     fileData={fileB}
                                     onClear={() => { setFileB(null); setBalances(b => ({...b, balanceB: undefined})); }}
@@ -240,7 +243,8 @@ export default function App() {
                             results={results} 
                             fileAName={fileA?.name || 'فایل اول'} 
                             fileBName={fileB?.name || 'فایل دوم'}
-                            getAiSuggestion={suggestMatch}
+                            companyName={companyName}
+                            counterpartyName={counterpartyName}
                             onAdvancedReconcile={handleAdvancedReconcile}
                             isAdvancedReconciling={isAdvancedReconciling}
                             groupingMode={reconOptions.groupingMode}
@@ -281,6 +285,35 @@ export default function App() {
                 </div>
 
                 <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
+                    
+                    {/* Company Names Inputs */}
+                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5 flex flex-col gap-3">
+                        <div className="flex items-center gap-2 pb-2 border-b border-white/5">
+                             <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_10px_cyan]"></div>
+                             <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">مشخصات طرفین</h3>
+                        </div>
+                        <div className="space-y-2">
+                             <div>
+                                 <label className="text-[10px] text-stone-400 font-bold block mb-1">نام شرکت (شما)</label>
+                                 <input 
+                                    type="text" 
+                                    value={companyName}
+                                    onChange={(e) => setCompanyName(e.target.value)}
+                                    className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white text-xs outline-none focus:border-cyan-500 transition-colors"
+                                 />
+                             </div>
+                             <div>
+                                 <label className="text-[10px] text-stone-400 font-bold block mb-1">نام طرف حساب</label>
+                                 <input 
+                                    type="text" 
+                                    value={counterpartyName}
+                                    onChange={(e) => setCounterpartyName(e.target.value)}
+                                    className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white text-xs outline-none focus:border-cyan-500 transition-colors"
+                                 />
+                             </div>
+                        </div>
+                    </div>
+
                     {/* Balance Input Section */}
                     <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
                         <BalanceInput 
@@ -359,7 +392,7 @@ export default function App() {
        {showGuide && (
            <div className="fixed top-1/2 left-16 z-50 transform -translate-y-1/2 flex items-center animate-bounce-slow pointer-events-none">
                <div className="bg-rose-600 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-[0_0_15px_rgba(225,29,72,0.6)] relative whitespace-nowrap">
-                   برای ادامه کلیک کنید
+                   نام شرکت و طرف حساب را وارد کنید
                    <div className="absolute left-[-6px] top-1/2 transform -translate-y-1/2 w-0 h-0 border-t-[6px] border-t-transparent border-r-[8px] border-r-rose-600 border-b-[6px] border-b-transparent"></div>
                </div>
                <ArrowLeftIcon className="w-12 h-12 text-rose-500 ml-2 animate-pulse" />

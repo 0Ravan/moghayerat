@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import type { ReconciliationResult } from '../types';
 import { PrintLayout } from './PrintLayout';
@@ -13,14 +13,7 @@ interface PrintModalProps {
 }
 
 export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results, defaultPartyAName, defaultPartyBName }) => {
-  const [partyAName, setPartyAName] = useState(defaultPartyAName);
-  const [partyBName, setPartyBName] = useState(defaultPartyBName);
   const [printType, setPrintType] = useState<'full' | 'standard'>('full');
-
-  useEffect(() => {
-    setPartyAName(defaultPartyAName.replace(/\.(xlsx|xls|csv)$/i, ''));
-    setPartyBName(defaultPartyBName.replace(/\.(xlsx|xls|csv)$/i, ''));
-  }, [defaultPartyAName, defaultPartyBName]);
 
   if (!isOpen) return null;
   
@@ -48,8 +41,8 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
       printRoot.render(
         <PrintLayout 
             results={results} 
-            partyAName={partyAName} 
-            partyBName={partyBName}
+            partyAName={defaultPartyAName} 
+            partyBName={defaultPartyBName}
             balances={results.balances}
             printType={printType}
         />
@@ -80,32 +73,15 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
             {/* Sidebar Controls */}
             <div className="w-80 bg-slate-900/50 border-l border-slate-700 p-6 flex flex-col gap-6 overflow-y-auto">
                  <div className="space-y-4">
-                    <div>
-                    <label htmlFor="partyA" className="block text-sm font-medium text-slate-300 mb-1">
-                        نام شرکت / موسسه (شما)
-                    </label>
-                    <input
-                        type="text"
-                        id="partyA"
-                        value={partyAName}
-                        onChange={(e) => setPartyAName(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                        placeholder="نام شرکت خود را وارد کنید"
-                    />
+                    <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                        <p className="text-xs text-slate-400 mb-1">نام شرکت (شما):</p>
+                        <p className="text-sm font-bold text-white">{defaultPartyAName}</p>
                     </div>
-                    <div>
-                    <label htmlFor="partyB" className="block text-sm font-medium text-slate-300 mb-1">
-                        نام طرف حساب (بانک / مشتری)
-                    </label>
-                    <input
-                        type="text"
-                        id="partyB"
-                        value={partyBName}
-                        onChange={(e) => setPartyBName(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                        placeholder="نام بانک یا طرف حساب را وارد کنید"
-                    />
+                    <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                        <p className="text-xs text-slate-400 mb-1">نام طرف حساب:</p>
+                        <p className="text-sm font-bold text-white">{defaultPartyBName}</p>
                     </div>
+                    <p className="text-[10px] text-slate-500 italic">* نام‌ها از پنل تنظیمات اصلی قابل تغییر هستند.</p>
                 </div>
                 
                 <div>
@@ -166,8 +142,8 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
                  <div className="bg-white shadow-2xl min-h-[29.7cm] w-[21cm] origin-top transform scale-[0.85]">
                      <PrintLayout 
                         results={results} 
-                        partyAName={partyAName} 
-                        partyBName={partyBName}
+                        partyAName={defaultPartyAName} 
+                        partyBName={defaultPartyBName}
                         balances={results.balances}
                         printType={printType}
                     />

@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import type { ReconciliationResult, Transaction, AISuggestion } from '../types';
+import type { ReconciliationResult, Transaction } from '../types';
 import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { Spinner } from './Spinner';
@@ -12,13 +12,14 @@ declare global {
     }
 }
 
-type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB' | 'mirror_unmatched';
+type Tab = 'matched' | 'unmatchedA' | 'unmatchedB' | 'allA' | 'allB';
 
 interface ResultsDisplayProps {
   results: ReconciliationResult;
   fileAName: string;
   fileBName: string;
-  getAiSuggestion: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
+  companyName: string;
+  counterpartyName: string;
   onAdvancedReconcile: () => void;
   isAdvancedReconciling: boolean;
   groupingMode?: 'monthly' | 'daily';
@@ -30,7 +31,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     results, 
     fileAName, 
     fileBName, 
-    getAiSuggestion, 
+    companyName,
+    counterpartyName,
     onAdvancedReconcile, 
     isAdvancedReconciling, 
     groupingMode = 'monthly',
@@ -169,10 +171,88 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         }
     };
 
-    generateSheetData(results.unmatchedA, `مغایرت ${fileAName.substring(0, 10)}`, localGroupingMode === 'daily');
-    generateSheetData(results.unmatchedB, `مغایرت ${fileBName.substring(0, 10)}`, localGroupingMode === 'daily');
+    // 1. Matched Mirror Sheet (Side by Side)
+    const generateMirrorSheet = (matches: any[], sheetName: string) => {
+        const aoa: any[][] = [];
+        aoa.push([companyName, '', '', '', '', '', '|', counterpartyName, '', '', '', '']);
+        aoa.push([
+            'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', 
+            '|', 
+            'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار'
+        ]);
 
-    XLSX.writeFile(wb, `صورت_مغایرت_${localGroupingMode === 'daily' ? 'روزانه' : 'کلی'}.xlsx`);
+        matches.forEach(m => {
+            // Flatten to simple side-by-side even if many-to-many (simplify visualization)
+            // For complex matches, we just list first items or aggregate. 
+            // Better to list all A then all B in same row block? 
+            // Let's assume one-to-one for simplicity or render blocks.
+            
+            const sideA = m.type === 'one-to-one' ? [m.a] : m.a;
+            const sideB = m.type === 'one-to-one' ? [m.b] : m.b;
+            const maxRows = Math.max(sideA.length, sideB.length);
+
+            for(let i=0; i<maxRows; i++) {
+                const a = sideA[i];
+                const b = sideB[i];
+                aoa.push([
+                    a ? a.row : '', a ? (a.tracking || '') : '', a ? a.originalDate : '', a ? a.description : '', a ? a.debit : '', a ? a.credit : '',
+                    '|',
+                    b ? b.row : '', b ? (b.tracking || '') : '', b ? b.originalDate : '', b ? b.description : '', b ? b.debit : '', b ? b.credit : ''
+                ]);
+            }
+            // Add separator row
+            // aoa.push([]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        setRTL(ws);
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    };
+
+    // 2. Unmatched Mirror Sheet (Outstanding)
+    const generateUnmatchedMirrorSheet = (unA: Transaction[], unB: Transaction[], sheetName: string) => {
+        const aoa: any[][] = [];
+        aoa.push([`اقلام باز ${companyName}`, '', '', '', '', '', '|', `اقلام باز ${counterpartyName}`, '', '', '', '']);
+        aoa.push([
+            'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار', 
+            '|', 
+            'ردیف', 'ردگیری', 'تاریخ', 'شرح', 'بدهکار', 'بستانکار'
+        ]);
+
+        const maxRows = Math.max(unA.length, unB.length);
+        for(let i=0; i<maxRows; i++) {
+            const a = unA[i];
+            const b = unB[i];
+             aoa.push([
+                a ? a.row : '', a ? (a.tracking || '') : '', a ? a.originalDate : '', a ? a.description : '', a ? a.debit : '', a ? a.credit : '',
+                '|',
+                b ? b.row : '', b ? (b.tracking || '') : '', b ? b.originalDate : '', b ? b.description : '', b ? b.debit : '', b ? b.credit : ''
+            ]);
+        }
+        
+        // Totals
+        const totalADebit = unA.reduce((sum, t) => sum + t.debit, 0);
+        const totalACredit = unA.reduce((sum, t) => sum + t.credit, 0);
+        const totalBDebit = unB.reduce((sum, t) => sum + t.debit, 0);
+        const totalBCredit = unB.reduce((sum, t) => sum + t.credit, 0);
+
+        aoa.push([
+            'جمع', '', '', '', totalADebit, totalACredit,
+            '|',
+            'جمع', '', '', '', totalBDebit, totalBCredit
+        ]);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        setRTL(ws);
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    }
+
+    // Generate Sheets
+    generateMirrorSheet(results.matched, "M-Mirror (منطبق)");
+    generateUnmatchedMirrorSheet(results.unmatchedA, results.unmatchedB, "U-Mirror (مغایرت)");
+    generateSheetData(results.unmatchedA, `مغایرت ${companyName.substring(0, 10)}`, localGroupingMode === 'daily');
+    generateSheetData(results.unmatchedB, `مغایرت ${counterpartyName.substring(0, 10)}`, localGroupingMode === 'daily');
+
+    XLSX.writeFile(wb, `صورت_مغایرت_جامع.xlsx`);
   };
 
   return (
@@ -182,19 +262,19 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             {/* Tabs */}
             <div className="flex overflow-x-auto">
                 <button className={getTabClass('unmatchedA')} onClick={() => setActiveTab('unmatchedA')}>
-                مغایرت در {fileAName} ({results.unmatchedA.length})
+                مغایرت {companyName} ({results.unmatchedA.length})
                 </button>
                 <button className={getTabClass('unmatchedB')} onClick={() => setActiveTab('unmatchedB')}>
-                مغایرت در {fileBName} ({results.unmatchedB.length})
+                مغایرت {counterpartyName} ({results.unmatchedB.length})
                 </button>
                 <button className={getTabClass('matched')} onClick={() => setActiveTab('matched')}>
                 موارد منطبق ({results.matched.length})
                 </button>
                 <button className={getTabClass('allA')} onClick={() => setActiveTab('allA')}>
-                کل {fileAName}
+                کل {companyName}
                 </button>
                 <button className={getTabClass('allB')} onClick={() => setActiveTab('allB')}>
-                کل {fileBName}
+                کل {counterpartyName}
                 </button>
             </div>
             
@@ -265,8 +345,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
           {activeTab === 'matched' && (
             <TransactionTable 
               matchedData={filterMatchedByMonth(results.matched)}
-              fileAName={fileAName}
-              fileBName={fileBName}
+              fileAName={companyName}
+              fileBName={counterpartyName}
               groupingMode={localGroupingMode}
             />
           )}
@@ -274,9 +354,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
-              getAiSuggestion={getAiSuggestion}
               isUnmatched
-              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${companyName}`}
               groupingMode={localGroupingMode}
             />
           )}
@@ -284,9 +363,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             <TransactionTable
               unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
-              getAiSuggestion={getAiSuggestion}
               isUnmatched
-              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${counterpartyName}`}
               groupingMode={localGroupingMode}
             />
           )}
@@ -294,7 +372,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             <TransactionTable
               unmatchedData={filterByMonth(allRowsA)}
               isUnmatched
-              tableName={`کل گردش: ${fileAName}`}
+              tableName={`کل گردش: ${companyName}`}
               groupingMode={localGroupingMode}
             />
           )}
@@ -302,7 +380,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             <TransactionTable
               unmatchedData={filterByMonth(allRowsB)}
               isUnmatched
-              tableName={`کل گردش: ${fileBName}`}
+              tableName={`کل گردش: ${counterpartyName}`}
               groupingMode={localGroupingMode}
             />
           )}
@@ -313,8 +391,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             isOpen={isPrintModalOpen}
             onClose={() => setIsPrintModalOpen(false)}
             results={results}
-            defaultPartyAName={fileAName}
-            defaultPartyBName={fileBName}
+            defaultPartyAName={companyName}
+            defaultPartyBName={counterpartyName}
         />
       )}
     </>
