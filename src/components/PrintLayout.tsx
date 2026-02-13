@@ -33,6 +33,9 @@ interface Totals {
 const calculateTotals = (transactions: Transaction[]): Totals => {
     return transactions.reduce(
     (acc, t) => {
+      // Exclude logic for print
+      if (t.isExcluded) return acc;
+      
       acc.debit += Number(t.debit) || 0;
       acc.credit += Number(t.credit) || 0;
       return acc;
@@ -42,6 +45,9 @@ const calculateTotals = (transactions: Transaction[]): Totals => {
 }
 
 const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string, totals: Totals, showTracking: boolean }> = ({ transactions, partyName, totals, showTracking }) => {
+  // Only show non-excluded items in the print table
+  const activeTransactions = transactions.filter(t => !t.isExcluded);
+
   return (
     <div className="flex-1 min-w-0 border border-gray-400 overflow-hidden break-inside-avoid">
       <h3 className="text-center font-bold text-sm py-1 bg-gray-200 border-b border-gray-400">{partyName}</h3>
@@ -63,7 +69,7 @@ const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string,
           </tr>
         </thead>
         <tbody>
-          {transactions.length > 0 ? transactions.map((t, index) => (
+          {activeTransactions.length > 0 ? activeTransactions.map((t, index) => (
             <tr key={t.id} className={`border-b border-gray-200 last:border-0 break-inside-avoid ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
               <td className="p-1 text-center border-l border-gray-200 truncate">{t.row}</td>
               {showTracking && <td className="p-1 text-center border-l border-gray-200 truncate">{t.tracking || ''}</td>}

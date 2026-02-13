@@ -10,6 +10,7 @@ export interface Transaction {
   credit: number;
   row: number; // Original row number from Excel
   tracking?: string; // New optional tracking field
+  isExcluded?: boolean; // New field for exclusion logic
 }
 
 // Represents a simple one-to-one match

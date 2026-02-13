@@ -16,6 +16,7 @@ This file serves as the single source of truth for the application's capabilitie
     - *Cross Match (Standard):* Debit in A matches Credit in B (and vice versa).
     - *Direct Match:* Debit matches Debit, Credit matches Credit.
   - **Advanced Sum Matching:** Recursively finds groups of transactions (One-to-Many, Many-to-One, Many-to-Many) that sum up to a target transaction.
+  - **Calculation Exclusion:** Users can select transactions to exclude from all calculations (Totals, Reconciliation, Print). Excluded items are visually dimmed and strikethrough.
 - **Constraints & Filters:**
   - **Date Window:** Optional fuzzy matching within N days tolerance.
   - **Tracking Code:** Optional strict matching capability for reference numbers.
@@ -25,6 +26,8 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
+  - **Smart Month Filters:** Monthly filter buttons dynamically calculate and display the macro discrepancy for each month (Debit A vs Credit B & Credit A vs Debit B). Green check for balanced, red amount for discrepancies.
+  - **Multi-Select & Exclusion:** Checkboxes on rows allow selecting multiple items. A floating action bar appears to Toggle "Exclude from Calculations".
   - **Dynamic Column Widths (Auto-Fit):** Columns (Date, Amount, Row, Tracking) are set to `whitespace-nowrap` within a `table-auto` layout to perfectly fit their content without extra spacing.
   - **Fluid Description Column:** The 'Description' column header is set to `w-full` to occupy all remaining table space, while the cell content retains truncation rules.
   - **Fixed Description Column (Cell):** The 'Description' data cell is strictly set to `300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
@@ -32,7 +35,6 @@ This file serves as the single source of truth for the application's capabilitie
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability (except Description which is right-aligned).
   - **Filtering:** Per-column text/numeric filters.
   - **Grouping Modes:** Toggle between 'Monthly' and 'Daily' views for unmatched items.
-  - **Month Filter:** Ability to filter results by specific Persian months.
   - **Mirror View:** Side-by-side comparison of unmatched items from both files in a single view.
   - **Expandable Rows:** Grouped matches expand to show constituent transactions.
 - **Feedback:** Loading spinners, success indicators, and interactive guide overlays.
@@ -49,8 +51,8 @@ This file serves as the single source of truth for the application's capabilitie
     - Specific widths: Row (`w-8`), Tracking (`w-20`), Date (`w-16`), Debit/Credit (`w-20`).
     - Description column set to `w-auto` with `break-words` to handle long text.
     - Optimized font size (`text-[10px]`) and `break-inside-avoid` for rows.
-  - **Full Report:** Detailed list of open items side-by-side.
-  - **Standard Reconciliation Statement:** Financial summary starting from book balances, adding/deducting open items to reach adjusted balances.
+  - **Full Report:** Detailed list of open items side-by-side (Excludes excluded items).
+  - **Standard Reconciliation Statement:** Financial summary starting from book balances, adding/deducting open items to reach adjusted balances (Calculations ignore excluded items).
   - **Customization:** User can define Company Name and Party Names for the report.
 
 ## 4. AI & Smart Features

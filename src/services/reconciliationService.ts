@@ -18,6 +18,10 @@ export const reconcileTransactions = (
   options: ReconciliationOptions,
   balances: BalanceInfo
 ): ReconciliationResult => {
+  // Filter out excluded transactions right at the start
+  const activeA = transactionsA.filter(t => !t.isExcluded);
+  const activeB = transactionsB.filter(t => !t.isExcluded);
+
   const matched: Match[] = [];
   const matchedIdsA = new Set<string>();
   const matchedIdsB = new Set<string>();
@@ -28,7 +32,7 @@ export const reconcileTransactions = (
   // --- PHASE 0: Tracking Code Match ---
   if (options.useTracking) {
       const trackingMapA = new Map<string, Transaction[]>();
-      transactionsA.forEach(t => {
+      activeA.forEach(t => {
           if (t.tracking) {
               // Normalize tracking: remove non-alphanumeric, lowercase
               const key = String(t.tracking).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -39,7 +43,7 @@ export const reconcileTransactions = (
           }
       });
 
-      for (const tB of transactionsB) {
+      for (const tB of activeB) {
           if (!tB.tracking || !isAvailB(tB)) continue;
           
           const key = String(tB.tracking).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -66,7 +70,7 @@ export const reconcileTransactions = (
   const mapA_Debit = new Map<number, Transaction[]>();
   const mapA_Credit = new Map<number, Transaction[]>();
 
-  transactionsA.forEach(t => {
+  activeA.forEach(t => {
       if (!isAvailA(t)) return;
       
       if (t.debit > TOLERANCE) {
@@ -99,7 +103,7 @@ export const reconcileTransactions = (
   };
 
   // --- PHASE 2: Main Matching Loop ---
-  const sortedB = [...transactionsB].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const sortedB = [...activeB].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   for (const tB of sortedB) {
       if (!isAvailB(tB)) continue;
@@ -159,6 +163,10 @@ export const reconcileTransactions = (
       }
   }
 
+  // Include excluded items in the "unmatched" lists but they will be filtered visually or logically later if needed
+  // Actually, for the Result object, we should return ALL transactions, so the user can toggle them back.
+  // The 'unmatched' sets should include everything NOT in 'matched'.
+  
   const unmatchedA = transactionsA.filter(t => !matchedIdsA.has(t.id));
   const unmatchedB = transactionsB.filter(t => !matchedIdsB.has(t.id));
 
@@ -175,6 +183,7 @@ export const performAdvancedSumMatching = (
     currentUnmatchedB: Transaction[],
     options: ReconciliationOptions
 ): { newMatches: GroupedMatch[], updatedUnmatchedA: Transaction[], updatedUnmatchedB: Transaction[] } => {
+    // Note: Advanced matching also needs to respect isExcluded
     // Placeholder for advanced many-to-many logic
     return {
         newMatches: [],

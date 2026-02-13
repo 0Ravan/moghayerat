@@ -357,6 +357,7 @@ export default function App() {
                                 groupingMode={reconOptions.groupingMode}
                                 allRowsA={fileA?.data || []}
                                 allRowsB={fileB?.data || []}
+                                onUpdateResults={setResults}
                             />
                         </div>
                     )}

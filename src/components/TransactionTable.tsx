@@ -1,7 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
 import type { Transaction, Match } from '../types';
-import { Spinner } from './Spinner';
 import { convertGregorianToJalali } from '../utils/dateConverter';
 
 interface TransactionTableProps {
@@ -16,6 +15,10 @@ interface TransactionTableProps {
   potentialMatches?: Transaction[];
   getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<any>;
   groupingMode?: 'monthly' | 'daily';
+  // New props for selection and exclusion
+  selectedIds?: Set<string>;
+  onToggleSelection?: (id: string, multi?: boolean) => void;
+  onSelectAll?: (ids: string[]) => void;
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
@@ -27,11 +30,8 @@ const formatDate = (date: Date): string => {
         const gm = date.getUTCMonth() + 1;
         const gd = date.getUTCDate();
         const { jy, jm, jd } = convertGregorianToJalali(gy, gm, gd);
-        // Ensure strictly 2 digits for month and day
         const mm = jm < 10 ? `0${jm}` : `${jm}`;
         const dd = jd < 10 ? `0${jd}` : `${jd}`;
-        
-        // Use Persian digits
         const str = `${jy}/${mm}/${dd}`;
         return str.replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 1728));
     } catch (e) {
@@ -39,19 +39,33 @@ const formatDate = (date: Date): string => {
     }
 };
 
-const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
-    <tr className={className}>
-        <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{transaction.row}</td>
-        {showTracking && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{transaction.tracking || ''}</td>}
-        <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center font-bold whitespace-nowrap w-auto" dir="ltr">{formatDate(transaction.date)}</td>
+const TransactionRow: React.FC<{ 
+    transaction: Transaction, 
+    className?: string, 
+    showTracking?: boolean,
+    isSelected?: boolean,
+    onSelect?: () => void
+}> = ({ transaction, className, showTracking, isSelected, onSelect }) => (
+    <tr className={`${className} ${transaction.isExcluded ? 'opacity-40 grayscale' : ''} transition-all duration-200`}>
+        <td className="p-2 border border-slate-600 text-center w-8">
+            <input 
+                type="checkbox" 
+                checked={isSelected || false}
+                onChange={onSelect}
+                className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 focus:ring-offset-slate-900 cursor-pointer"
+            />
+        </td>
+        <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{transaction.row}</td>
+        {showTracking && <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{transaction.tracking || ''}</td>}
+        <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(transaction.date)}</td>
         <td 
-            className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate" 
+            className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
             title={transaction.description}
         >
             {transaction.description}
         </td>
-        <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-        <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+        <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-600 bg-transparent' : 'text-amber-400 bg-amber-500/5'}`}>{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+        <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-600 bg-transparent' : 'text-sky-400 bg-sky-500/5'}`}>{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
     </tr>
 );
 
@@ -64,9 +78,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   tableName,
   fileAName,
   fileBName,
-  potentialMatches,
-  getAiSuggestion,
-  groupingMode = 'monthly'
+  groupingMode = 'monthly',
+  selectedIds = new Set(),
+  onToggleSelection,
+  onSelectAll
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
@@ -132,11 +147,34 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       });
   }, [matchedData, filters]);
 
+  // Handle Select All for current filtered view
+  const handleSelectAllClick = () => {
+    if (!onSelectAll) return;
+    let ids: string[] = [];
+    if (isMirrorView) {
+        ids = [...filteredUnmatched.map(t => t.id), ...filteredUnmatchedB.map(t => t.id)];
+    } else if (isUnmatched) {
+        ids = filteredUnmatched.map(t => t.id);
+    } else {
+        // For matched, we select all sub-transactions
+        filteredMatched.forEach(m => {
+             const sideA = m.type === 'one-to-one' ? [m.a] : m.a;
+             const sideB = m.type === 'one-to-one' ? [m.b] : m.b;
+             ids.push(...sideA.map(t => t.id));
+             ids.push(...sideB.map(t => t.id));
+        });
+    }
+    onSelectAll(ids);
+  };
+
   const calculateTotals = (data: Transaction[]) => {
-      return data.reduce((acc, t) => ({
-          deb: acc.deb + t.debit,
-          cred: acc.cred + t.credit
-      }), { deb: 0, cred: 0 });
+      return data.reduce((acc, t) => {
+          if (t.isExcluded) return acc; // IGNORE EXCLUDED FROM TOTALS
+          return {
+              deb: acc.deb + t.debit,
+              cred: acc.cred + t.credit
+          };
+      }, { deb: 0, cred: 0 });
   };
 
   const totalsUnmatchedA = calculateTotals(filteredUnmatched);
@@ -147,8 +185,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           const sideA = m.type === 'one-to-one' ? [m.a] : m.a;
           const sideB = m.type === 'one-to-one' ? [m.b] : m.b;
           
-          sideA.forEach(t => { acc.aDeb += t.debit; acc.aCred += t.credit; });
-          sideB.forEach(t => { acc.bDeb += t.debit; acc.bCred += t.credit; });
+          sideA.forEach(t => { if(!t.isExcluded) { acc.aDeb += t.debit; acc.aCred += t.credit; } });
+          sideB.forEach(t => { if(!t.isExcluded) { acc.bDeb += t.debit; acc.bCred += t.credit; } });
           return acc;
       }, { aDeb: 0, aCred: 0, bDeb: 0, bCred: 0 });
   }, [filteredMatched]);
@@ -166,21 +204,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
     const rowClass = index % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800'; 
     return (
-      <React.Fragment key={transaction.id}>
-        <tr className={`hover:bg-slate-700 transition-colors ${rowClass}`}>
-          <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{transaction.row}</td>
-          {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{transaction.tracking || ''}</td>}
-          <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center font-bold whitespace-nowrap w-auto" dir="ltr">{formatDate(transaction.date)}</td>
-          <td 
-            className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate" 
-            title={transaction.description}
-          >
-            {transaction.description}
-          </td>
-          <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-          <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-        </tr>
-      </React.Fragment>
+      <TransactionRow 
+        key={transaction.id} 
+        transaction={transaction} 
+        className={`hover:bg-slate-700 transition-colors ${rowClass}`} 
+        showTracking={hasTrackingData}
+        isSelected={selectedIds?.has(transaction.id)}
+        onSelect={() => onToggleSelection?.(transaction.id)}
+      />
     );
   };
   
@@ -191,33 +222,51 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     if (match.type === 'one-to-one') {
       return (
         <tr key={rowId} className={index % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800'}>
+           {/* Checkbox A */}
+           <td className="p-2 border border-slate-600 text-center w-8">
+            <input 
+                type="checkbox" 
+                checked={selectedIds?.has(match.a.id) || false}
+                onChange={() => onToggleSelection?.(match.a.id)}
+                className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"
+            />
+          </td>
           {/* Side A */}
-          <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.a.row}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{match.a.row}</td>
           {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.a.tracking || ''}</td>}
-          <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center whitespace-nowrap font-bold w-auto" dir="ltr">{formatDate(match.a.date)}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(match.a.date)}</td>
           <td 
-            className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate"
+            className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
             title={match.a.description}
           >
             {match.a.description}
           </td>
-          <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
-          <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
+          <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${match.a.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
+          <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${match.a.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
           
           <td className="w-px bg-cyan-500/50 border border-slate-600"></td>
           
           {/* Side B (Mirrored) */}
-          <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
-          <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
+          <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${match.b.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
+          <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${match.b.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
           <td 
-            className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate"
+            className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
             title={match.b.description}
           >
             {match.b.description}
           </td>
-          <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center whitespace-nowrap font-bold w-auto" dir="ltr">{formatDate(match.b.date)}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(match.b.date)}</td>
           {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.b.tracking || ''}</td>}
-          <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.b.row}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{match.b.row}</td>
+          {/* Checkbox B */}
+          <td className="p-2 border border-slate-600 text-center w-8">
+            <input 
+                type="checkbox" 
+                checked={selectedIds?.has(match.b.id) || false}
+                onChange={() => onToggleSelection?.(match.b.id)}
+                className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"
+            />
+          </td>
         </tr>
       );
     }
@@ -225,10 +274,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     // Grouped Match Row
     const sideA = match.a;
     const sideB = match.b;
-    const totalA = sideA.reduce((sum, t) => sum + (t.debit || t.credit), 0);
-    const totalB = sideB.reduce((sum, t) => sum + (t.debit || t.credit), 0);
-    const colsA = hasTrackingData ? 6 : 5;
-    const colsB = hasTrackingData ? 6 : 5;
+    const totalA = sideA.reduce((sum, t) => sum + (t.isExcluded ? 0 : (t.debit || t.credit)), 0);
+    const totalB = sideB.reduce((sum, t) => sum + (t.isExcluded ? 0 : (t.debit || t.credit)), 0);
+    const colsA = hasTrackingData ? 7 : 6; // +1 for checkbox
+    const colsB = hasTrackingData ? 7 : 6; // +1 for checkbox
 
     return (
         <React.Fragment key={rowId}>
@@ -236,13 +285,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                 <td colSpan={colsA} className="p-2 font-semibold text-slate-200 border border-slate-600 text-center whitespace-nowrap">
                     <div className="flex items-center justify-center gap-2">
                         <span>{isExpanded ? '▼' : '►'}</span>
-                        <span>{sideA.length} آیتم (مجموع: {currencyFormatter.format(totalA)})</span>
+                        <span>{sideA.length} آیتم (مجموع موثر: {currencyFormatter.format(totalA)})</span>
                     </div>
                 </td>
                 <td className="w-px bg-cyan-500/50 border border-slate-600"></td>
                 <td colSpan={colsB} className="p-2 font-semibold text-slate-200 border border-slate-600 text-center whitespace-nowrap">
                     <div className="flex items-center justify-center gap-2">
-                        <span>{sideB.length} آیتم (مجموع: {currencyFormatter.format(totalB)})</span>
+                        <span>{sideB.length} آیتم (مجموع موثر: {currencyFormatter.format(totalB)})</span>
                         <span>{isExpanded ? '▼' : '◄'}</span>
                     </div>
                 </td>
@@ -252,7 +301,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td colSpan={colsA} className="p-0 align-top border border-slate-600">
                         <table className="w-full">
                             <tbody>
-                                {sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData}/>)}
+                                {sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)}/>)}
                             </tbody>
                         </table>
                     </td>
@@ -260,7 +309,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td colSpan={colsB} className="p-0 align-top border border-slate-600">
                          <table className="w-full">
                             <tbody>
-                                {sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData}/>)}
+                                {sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)}/>)}
                             </tbody>
                         </table>
                     </td>
@@ -270,9 +319,9 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     );
   };
   
-  const colCountA = hasTrackingData ? 6 : 5;
-  const colCountB = hasTrackingData ? 6 : 5;
-  const unmatchedColSpan = hasTrackingData ? 6 : 5;
+  const colCountA = hasTrackingData ? 7 : 6;
+  const colCountB = hasTrackingData ? 7 : 6;
+  const unmatchedColSpan = hasTrackingData ? 7 : 6;
 
   const renderGroupedUnmatched = () => {
       const dataToRender = filteredUnmatched;
@@ -287,8 +336,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
       return dateKeys.sort().map(date => {
           const group = groups[date];
-          const totalDebit = group.reduce((sum, t) => sum + t.debit, 0);
-          const totalCredit = group.reduce((sum, t) => sum + t.credit, 0);
+          const totalDebit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.debit), 0);
+          const totalCredit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.credit), 0);
           return (
               <React.Fragment key={date}>
                   <tr className="bg-slate-700 border border-slate-600 shadow-md">
@@ -296,7 +345,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                   </tr>
                   {group.map((t, idx) => renderUnmatchedRow(t, idx))}
                   <tr className="bg-slate-800 border-t border-slate-700 font-bold text-xs">
-                      <td colSpan={hasTrackingData ? 4 : 3} className="p-2 text-slate-400 text-center pl-4 border border-slate-600">جمع روز {date}:</td>
+                      <td colSpan={hasTrackingData ? 5 : 4} className="p-2 text-slate-400 text-center pl-4 border border-slate-600">جمع موثر روز {date}:</td>
                       <td className="p-2 font-mono font-bold text-amber-400 bg-amber-900/10 border border-slate-600 whitespace-nowrap text-center">{currencyFormatter.format(totalDebit)}</td>
                       <td className="p-2 font-mono font-bold text-sky-400 bg-sky-900/10 border border-slate-600 whitespace-nowrap text-center">{currencyFormatter.format(totalCredit)}</td>
                   </tr>
@@ -314,31 +363,39 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           const rowClass = i % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800';
           rows.push(
               <tr key={i} className={rowClass}>
-                  <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tA ? tA.row : ''}</td>
+                  {/* Side A Checkbox */}
+                  <td className="p-2 border border-slate-600 text-center w-8">
+                    {tA && <input type="checkbox" checked={selectedIds?.has(tA.id) || false} onChange={() => onToggleSelection?.(tA.id)} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/>}
+                  </td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tA ? tA.row : ''}</td>
                   {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tA ? tA.tracking : ''}</td>}
-                  <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center whitespace-nowrap font-bold w-auto" dir="ltr">{tA ? formatDate(tA.date) : ''}</td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{tA ? formatDate(tA.date) : ''}</td>
                   <td 
-                    className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate"
+                    className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
                     title={tA ? tA.description : ''}
                   >
                     {tA ? tA.description : ''}
                   </td>
-                  <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
-                  <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
+                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
+                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
                   
                   <td className="w-px bg-cyan-500/50 border border-slate-600"></td>
                   
-                  <td className="p-2 text-sm font-mono font-bold text-sky-400 border border-slate-600 text-center bg-sky-500/5 whitespace-nowrap w-auto">{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
-                  <td className="p-2 text-sm font-mono font-bold text-amber-400 border border-slate-600 text-center bg-amber-500/5 whitespace-nowrap w-auto">{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
+                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
+                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
                   <td 
-                    className="p-2 text-sm text-slate-200 border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate"
+                    className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
                     title={tB ? tB.description : ''}
                   >
                     {tB ? tB.description : ''}
                   </td>
-                  <td className="p-2 text-sm text-slate-300 border border-slate-600 text-center whitespace-nowrap font-bold w-auto" dir="ltr">{tB ? formatDate(tB.date) : ''}</td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{tB ? formatDate(tB.date) : ''}</td>
                   {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tB ? tB.tracking : ''}</td>}
-                  <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tB ? tB.row : ''}</td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tB ? tB.row : ''}</td>
+                  {/* Side B Checkbox */}
+                  <td className="p-2 border border-slate-600 text-center w-8">
+                    {tB && <input type="checkbox" checked={selectedIds?.has(tB.id) || false} onChange={() => onToggleSelection?.(tB.id)} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/>}
+                  </td>
               </tr>
           );
       }
@@ -348,10 +405,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const isMatchedOrMirror = !isUnmatched || isMirrorView;
 
   // Logic to determine which totals to show
-  // If isMirrorView, show totals of UnmatchedA and UnmatchedB
-  // If Matched Tab (!isUnmatched && !isMirrorView), show totals of Matched
-  // If Unmatched Tab (isUnmatched), show totals of UnmatchedA
-  
   const showMirrorTotals = isMirrorView;
   const showMatchedTotals = !isUnmatched && !isMirrorView;
   const showUnmatchedTotals = isUnmatched && !isMirrorView;
@@ -381,9 +434,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               <tr className="bg-slate-900 border-b border-cyan-500/30">
                  {isMatchedOrMirror ? (
                      <>
+                        <th className="p-2 bg-slate-900 border border-slate-600 w-8"></th> {/* Checkbox */}
                         <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th> {/* Row */}
                         {hasTrackingData && <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th>}
-                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 font-bold text-center pl-2 whitespace-nowrap w-auto">جمع کل:</th> {/* Date Col */}
+                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 font-bold text-center pl-2 whitespace-nowrap w-auto">جمع موثر:</th> {/* Date Col */}
                         <th className="p-2 bg-slate-900 border border-slate-600 w-full"></th> {/* Desc - Fits content */}
                         <th className="p-2 bg-amber-900/20 text-amber-400 font-mono font-bold text-sm text-center border border-slate-600 whitespace-nowrap w-auto">
                             {currencyFormatter.format(showMirrorTotals ? totalsUnmatchedA.deb : totalsMatched.aDeb)}
@@ -402,16 +456,18 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                             {currencyFormatter.format(showMirrorTotals ? totalsUnmatchedB.deb : totalsMatched.bDeb)}
                         </th>
                         <th className="p-2 bg-slate-900 border border-slate-600 w-full"></th> {/* Desc - Fits content */}
-                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 font-bold text-center pr-2 whitespace-nowrap w-auto">جمع کل:</th> {/* Date Col */}
+                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 font-bold text-center pr-2 whitespace-nowrap w-auto">جمع موثر:</th> {/* Date Col */}
                         {hasTrackingData && <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th>}
                         <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th> {/* Row */}
+                        <th className="p-2 bg-slate-900 border border-slate-600 w-8"></th> {/* Checkbox */}
                      </>
                  ) : (
                      <>
+                        <th className="p-2 bg-slate-900 border border-slate-600 w-8"></th> {/* Checkbox */}
                         <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th>
                         {hasTrackingData && <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th>}
                         <th className="p-2 bg-slate-900 border border-slate-600 whitespace-nowrap w-auto"></th>
-                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 text-center pl-4 font-bold whitespace-nowrap w-full">جمع کل ستون‌ها:</th>
+                        <th className="p-2 bg-slate-900 border border-slate-600 text-xs text-slate-400 text-center pl-4 font-bold whitespace-nowrap w-full">جمع موثر ستون‌ها:</th>
                         <th className="p-2 bg-amber-900/20 text-amber-400 font-mono font-bold text-sm text-center border border-slate-600 whitespace-nowrap w-auto">{currencyFormatter.format(totalsUnmatchedA.deb)}</th>
                         <th className="p-2 bg-sky-900/20 text-sky-400 font-mono font-bold text-sm text-center border border-slate-600 whitespace-nowrap w-auto">{currencyFormatter.format(totalsUnmatchedA.cred)}</th>
                      </>
@@ -420,6 +476,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               
               {/* Row 3: Column Headers */}
               <tr className="bg-slate-800 shadow-sm">
+                <th className="p-2 bg-slate-800 border border-slate-600 w-8 text-center"><input type="checkbox" onChange={handleSelectAllClick} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/></th>
                 <th className="p-2 text-xs font-bold text-slate-400 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">ردیف</th>
                 {hasTrackingData && <th className="p-2 text-xs font-bold text-slate-400 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">ردگیری</th>}
                 <th className="p-2 text-xs font-bold text-slate-300 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">تاریخ</th>
@@ -436,12 +493,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                         <th className="p-2 text-xs font-bold text-slate-300 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">تاریخ</th>
                         {hasTrackingData && <th className="p-2 text-xs font-bold text-slate-400 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">ردگیری</th>}
                         <th className="p-2 text-xs font-bold text-slate-400 bg-slate-800 text-center border border-slate-600 whitespace-nowrap px-2 w-auto">ردیف</th>
+                        <th className="p-2 bg-slate-800 border border-slate-600 w-8 text-center"><input type="checkbox" onChange={handleSelectAllClick} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/></th>
                     </>
                 )}
               </tr>
 
               {/* Row 4: Filters */}
               <tr className="bg-slate-700/50">
+                 <th className="p-1 border border-slate-600 w-8"></th>
                  <th className="p-1 border border-slate-600"><div className="h-1"></div></th>
                  {hasTrackingData && <th className="p-1 border border-slate-600">{renderFilterInput('track', 'فیلتر')}</th>}
                  <th className="p-1 border border-slate-600">{renderFilterInput('date', 'فیلتر')}</th>
@@ -458,6 +517,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                         <th className="p-1 border border-slate-600">{renderFilterInput('b_date', 'فیلتر')}</th>
                         {hasTrackingData && <th className="p-1 border border-slate-600">{renderFilterInput('b_track', 'فیلتر')}</th>}
                         <th className="p-1 border border-slate-600"></th>
+                        <th className="p-1 border border-slate-600 w-8"></th>
                      </>
                  )}
               </tr>
