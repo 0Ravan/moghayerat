@@ -26,7 +26,7 @@ This file serves as the single source of truth for the application's capabilitie
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
   - **Strict Content Fit (General):** Most columns (Date, Amount, Row) are set to `whitespace-nowrap` with no fixed width to auto-fit content.
-  - **Fixed Description Column:** The 'Description' column is strictly set to `300px` width with `whitespace-normal` (text wrapping) enabled to handle long descriptions without breaking the table layout.
+  - **Fixed Description Column:** The 'Description' column is strictly set to `300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
   - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability.
   - **Filtering:** Per-column text/numeric filters.
@@ -58,9 +58,9 @@ This file serves as the single source of truth for the application's capabilitie
 ## 6. Security & Authentication
 - **Clerk Authentication:** 
   - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
-  - **Custom UI:** Dark theme (#190F0F) login screen with custom welcome text.
-  - **Notice Box:** Explicit notice on login screen regarding access restrictions and contact info for credentials.
-  - **Hidden Socials/SignUp:** Social login buttons (Google) and sign-up links are explicitly hidden via Clerk `appearance` props.
+  - **Rebuilt Login UI:** Custom layout with a dedicated notice box (Yellow/Warning style) and strictly styled Clerk `SignIn` component to match the dark theme (`#190F0F`).
+  - **Notice Box:** Explicit warning regarding access restrictions and contact info for credentials.
+  - **Hidden Socials/SignUp:** Social login buttons and sign-up links are explicitly hidden via Clerk `appearance` props.
   - **User Profile:** `UserButton` integrated into the header for session management.
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 

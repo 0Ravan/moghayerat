@@ -172,58 +172,37 @@ export default function App() {
   return (
     <>
       <SignedOut>
-        <div className="min-h-screen bg-[#190F0F] flex items-center justify-center p-4 relative overflow-hidden font-[Vazirmatn]">
-          {/* Custom Dark Background with Particles */}
-          <div className="absolute inset-0 z-0 bg-radial-gradient from-[#2d1b1b] via-[#190F0F] to-black opacity-80"></div>
-          <Particles />
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[#190F0F] p-4 font-[Vazirmatn] relative">
           
-          <div className="relative z-10 w-full max-w-md flex flex-col items-center">
-             {/* Header Section */}
-             <div className="mb-8 text-center animate-in slide-in-from-top-4 duration-700">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/10 to-blue-600/10 border border-cyan-500/20 mb-6 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
-                    <LogoIcon className="w-8 h-8 text-cyan-400" />
-                </div>
-                <h1 className="text-2xl md:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-cyan-100 to-slate-100 tracking-tight mb-2 drop-shadow-lg">
-                   سامانه هوشمند مغایرت‌گیری روان
-                </h1>
-                <p className="text-slate-500 text-sm font-medium tracking-widest uppercase opacity-80">
-                   نسخه جامع سازمانی
-                </p>
-             </div>
-
-             {/* Notice Box */}
-             <div className="w-full mb-6 p-4 bg-amber-900/10 border border-amber-600/30 rounded-xl animate-in zoom-in-95 duration-500 delay-75">
-                 <p className="text-amber-400/90 text-[11px] leading-5 text-justify font-bold">
-                    <span className="block mb-1 text-amber-300 text-center text-xs">⚠️ توجه مهم</span>
-                    فقط افرادی که نام کاربری و رمز عبور را تهیه کرده‌اند مجاز به استفاده از این پنل می‌باشند. 
-                    لذا برای تهیه اشتراک، لطفاً با شماره <span className="font-mono text-amber-200 mx-1">09388079797</span> در پیام‌رسان‌های داخلی/خارجی یا از طریق پیامک در ارتباط باشید و درخواست خود را ارسال نمایید.
-                 </p>
-             </div>
-
-             {/* Clerk Login Component with Custom Appearance */}
-             <div className="w-full animate-in zoom-in-95 duration-500 delay-100">
-                <SignIn 
-                  appearance={{
-                    elements: {
-                      socialButtonsRoot: "hidden",
-                      dividerRow: "hidden",
-                      footerAction: "hidden",
-                      card: "bg-gray-900 shadow-2xl border border-gray-800 rounded-xl",
-                      headerTitle: "text-white text-xl",
-                      headerSubtitle: "text-gray-400",
-                      formFieldLabel: "text-gray-300",
-                      formFieldInput: "bg-gray-800 border-gray-700 text-white",
-                      formButtonPrimary: "bg-blue-600 hover:bg-blue-700 text-white",
-                      footer: "hidden" 
-                    }
-                  }}
-                />
-             </div>
-             
-             <div className="mt-8 text-center opacity-40 hover:opacity-100 transition-opacity duration-300">
-                <p className="text-[10px] text-slate-500 font-mono">Protected by Clerk Security</p>
-             </div>
+          {/* باکس پیام هشدار */}
+          <div className="max-w-md w-full mb-6 bg-yellow-900/20 border border-yellow-700/50 rounded-2xl p-5 dir-rtl text-right shadow-lg">
+            <div className="flex items-center gap-2 mb-3 text-yellow-500 font-bold text-lg justify-start flex-row-reverse">
+              <span>⚠️</span>
+              <span>توجه مهم</span>
+            </div>
+            <p className="text-yellow-100/90 text-sm leading-relaxed text-justify dir-rtl">
+              فقط افرادی که نام کاربری و رمز عبور را تهیه کرده‌اند مجاز به استفاده از این پنل می‌باشند. لذا برای تهیه اشتراک، لطفاً با شماره <span className="font-bold text-yellow-400 font-sans" dir="ltr">09388079797</span> در پیام‌رسان‌های داخلی/خارجی یا از طریق پیامک در ارتباط باشید و درخواست خود را ارسال نمایید.
+            </p>
           </div>
+
+          {/* فرم ورود Clerk کاملاً سازگار با ساختار استاندارد */}
+          <SignIn 
+            appearance={{
+              elements: {
+                rootBox: "w-full max-w-md flex justify-center",
+                card: "bg-[#251A1A] border border-gray-800 shadow-2xl rounded-2xl p-8 w-full",
+                headerTitle: "text-white text-2xl font-bold text-center mb-2",
+                headerSubtitle: "text-gray-400 text-center mb-6",
+                formFieldRow: "mb-4",
+                formFieldLabel: "text-gray-300 text-sm font-medium mb-1 dir-rtl text-right block",
+                formFieldInput: "w-full bg-[#190F0F] border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 transition-colors text-left",
+                formButtonPrimary: "w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg mt-4 transition-colors",
+                socialButtonsRoot: "hidden",
+                dividerRow: "hidden",
+                footerAction: "hidden"
+              }
+            }}
+          />
           
           <Signature />
         </div>
