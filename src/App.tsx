@@ -19,24 +19,24 @@ const initialReconOptions: ReconOptionsType = {
 
 const Signature = () => (
   <div className="fixed bottom-4 right-4 z-50 animate-bounce-slow no-print pointer-events-none">
-    <div className="glass-card px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/5 bg-[#190F0F]/40 backdrop-blur-md">
-      <div className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shadow-[0_0_8px_#f43f5e]"></div>
-      <p className="text-[10px] font-bold text-stone-300">طراحی و توسعه: مهدی روان</p>
+    <div className="glass-card px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/5 bg-[#0f172a]/60 backdrop-blur-md">
+      <div className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse shadow-[0_0_8px_cyan]"></div>
+      <p className="text-[10px] font-bold text-slate-300">طراحی و توسعه: مهدی روان</p>
     </div>
   </div>
 );
 
-// Particle Generator
+// Particle Generator (Subtle Blue)
 const Particles = () => {
     const [particles, setParticles] = useState<Array<{id: number, top: string, left: string, size: string, duration: string, delay: string}>>([]);
 
     useEffect(() => {
-        const p = Array.from({ length: 30 }).map((_, i) => ({
+        const p = Array.from({ length: 20 }).map((_, i) => ({
             id: i,
             top: `${Math.random() * 100}%`,
             left: `${Math.random() * 100}%`,
             size: `${Math.random() * 3 + 1}px`,
-            duration: `${Math.random() * 10 + 10}s`,
+            duration: `${Math.random() * 15 + 10}s`,
             delay: `${Math.random() * 5}s`
         }));
         setParticles(p);
@@ -47,15 +47,14 @@ const Particles = () => {
              {particles.map(p => (
                  <div 
                     key={p.id}
-                    className="absolute bg-rose-100 rounded-full opacity-10 animate-float"
+                    className="absolute bg-blue-400 rounded-full opacity-5 animate-float"
                     style={{
                         top: p.top,
                         left: p.left,
                         width: p.size,
                         height: p.size,
                         animationDuration: p.duration,
-                        animationDelay: p.delay,
-                        boxShadow: `0 0 ${parseInt(p.size) * 2}px rgba(244,63,94,0.5)`
+                        animationDelay: p.delay
                     }}
                  />
              ))}
@@ -73,14 +72,27 @@ export default function App() {
   const [balances, setBalances] = useState<BalanceInfo>({});
   
   // Naming State
-  const [companyName, setCompanyName] = useState('شرکت من');
-  const [counterpartyName, setCounterpartyName] = useState('بانک / طرف حساب');
+  const [definedNames, setDefinedNames] = useState({
+      company: 'شرکت اصلی',
+      party1: 'طرف حساب اول',
+      party2: 'طرف حساب دوم'
+  });
+  
+  // Mapping State (Which file maps to which name)
+  const [fileAMapping, setFileAMapping] = useState<string>('company');
+  const [fileBMapping, setFileBMapping] = useState<string>('party1');
+
+  const getMappedName = (key: string) => {
+      if (key === 'company') return definedNames.company;
+      if (key === 'party1') return definedNames.party1;
+      if (key === 'party2') return definedNames.party2;
+      return key; // Fallback
+  };
   
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
-  // Helper to calculate balance: Sum(Debit) - Sum(Credit)
   const calculateBalance = (data: Transaction[]) => {
       let totalDebit = 0;
       let totalCredit = 0;
@@ -110,7 +122,6 @@ export default function App() {
   const filesLoaded = useMemo(() => fileA && fileB, [fileA, fileB]);
   const canReconcile = useMemo(() => filesLoaded && !isReconciling && !isAdvancedReconciling, [filesLoaded, isReconciling, isAdvancedReconciling]);
 
-  // Handle Guide Logic
   useEffect(() => {
     if (filesLoaded && !results && !isSidebarOpen) {
         setShowGuide(true);
@@ -123,7 +134,6 @@ export default function App() {
     if (fileA && fileB) {
       setIsReconciling(true);
       setResults(null); 
-      // Auto close sidebar on mobile when reconciling starts
       if (window.innerWidth < 768) {
         setIsSidebarOpen(false);
       }
@@ -172,28 +182,23 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden font-[Vazirmatn] text-stone-200 selection:bg-rose-500/30 bg-[#190F0F] flex flex-row">
+    <div className="min-h-screen relative overflow-hidden font-[Vazirmatn] text-slate-200 selection:bg-cyan-500/30 bg-[#0f172a] flex flex-row">
        
-       {/* --- Dreamland Background --- */}
-       <div className="fixed inset-0 z-0 pointer-events-none">
-          <div className="absolute inset-0 bg-radial-gradient from-[#2a1a1a] via-[#190F0F] to-black"></div>
-          <div className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-rose-900/20 rounded-full blur-[120px] animate-blob mix-blend-screen"></div>
-          <div className="absolute bottom-[-20%] right-[-10%] w-[60vw] h-[60vw] bg-amber-900/10 rounded-full blur-[150px] animate-blob animation-delay-4000 mix-blend-screen"></div>
-          <div className="absolute top-[30%] left-[40%] w-[30vw] h-[30vw] bg-red-900/10 rounded-full blur-[100px] animate-blob animation-delay-2000 mix-blend-screen"></div>
+       {/* --- Navy Background --- */}
+       <div className="fixed inset-0 z-0 pointer-events-none bg-[#0f172a]">
+          <div className="absolute inset-0 bg-radial-gradient from-[#1e293b] via-[#0f172a] to-black opacity-80"></div>
           <Particles />
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.04] mix-blend-overlay"></div>
        </div>
 
        {/* --- Main Content Area --- */}
-       {/* Dynamically resize using flex-1 and margins based on sidebar state */}
        <main className={`relative z-10 flex-1 p-4 md:p-8 overflow-y-auto h-screen custom-scrollbar transition-all duration-500 ease-in-out`}>
             {/* Header */}
-            <header className="flex justify-between items-center mb-8 bg-[#140c0c]/60 backdrop-blur-md p-4 rounded-2xl border border-white/5 shadow-xl">
+            <header className="flex justify-between items-center mb-8 bg-[#1e293b]/80 backdrop-blur-md p-4 rounded-2xl border border-slate-700 shadow-xl">
                 <div>
-                     <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-rose-100 to-stone-400 tracking-tight drop-shadow-[0_0_15px_rgba(244,63,94,0.3)]">
+                     <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-100 to-blue-400 tracking-tight drop-shadow-[0_0_10px_rgba(34,211,238,0.3)]">
                         سامانه مغایرت‌گیری
                      </h1>
-                     <p className="text-[10px] text-stone-500 font-bold tracking-[0.3em] mt-1 opacity-70">Financial Reconciliation System</p>
+                     <p className="text-[10px] text-slate-400 font-bold tracking-[0.3em] mt-1 opacity-70">Financial Reconciliation System</p>
                 </div>
             </header>
 
@@ -206,7 +211,7 @@ export default function App() {
                             <div className="w-full">
                                 <FileUpload 
                                     id="file-a" 
-                                    title="فایل اول (مرجع / دفاتر)" 
+                                    title="فایل اول (راست)" 
                                     onFileParsed={handleFileA}
                                     fileData={fileA}
                                     onClear={() => { setFileA(null); setBalances(b => ({...b, balanceA: undefined})); }}
@@ -215,7 +220,7 @@ export default function App() {
                             <div className="w-full">
                                 <FileUpload 
                                     id="file-b" 
-                                    title="فایل دوم (بانک / طرف حساب)" 
+                                    title="فایل دوم (چپ)" 
                                     onFileParsed={handleFileB}
                                     fileData={fileB}
                                     onClear={() => { setFileB(null); setBalances(b => ({...b, balanceB: undefined})); }}
@@ -226,9 +231,9 @@ export default function App() {
                          {/* Loading State */}
                         {isReconciling && (
                             <div className="flex justify-center py-12">
-                                <div className="glass-card px-8 py-6 rounded-3xl flex flex-col items-center">
-                                    <div className="w-12 h-12 border-4 border-rose-500/30 border-t-rose-400 rounded-full animate-spin mb-4 shadow-[0_0_15px_#fb7185]"></div>
-                                    <p className="text-rose-300 font-bold animate-pulse">سیستم در حال پردازش اطلاعات...</p>
+                                <div className="glass-card px-8 py-6 rounded-3xl flex flex-col items-center border border-cyan-500/20 bg-[#1e293b]/50">
+                                    <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin mb-4 shadow-[0_0_15px_cyan]"></div>
+                                    <p className="text-cyan-300 font-bold animate-pulse">سیستم در حال پردازش اطلاعات...</p>
                                 </div>
                             </div>
                         )}
@@ -243,10 +248,10 @@ export default function App() {
                     <div className="animate-in zoom-in-95 duration-500">
                         <ResultsDisplay 
                             results={results} 
-                            fileAName={fileA?.name || 'فایل اول'} 
-                            fileBName={fileB?.name || 'فایل دوم'}
-                            companyName={companyName}
-                            counterpartyName={counterpartyName}
+                            fileAName={getMappedName(fileAMapping)}
+                            fileBName={getMappedName(fileBMapping)}
+                            companyName={getMappedName('company')} 
+                            counterpartyName={getMappedName('party1')} // Just passed for completeness, mapping is handled via props above
                             onAdvancedReconcile={handleAdvancedReconcile}
                             isAdvancedReconciling={isAdvancedReconciling}
                             groupingMode={reconOptions.groupingMode}
@@ -261,73 +266,80 @@ export default function App() {
        {/* --- Settings Sidebar Container --- */}
        <aside 
             className={`
-                fixed inset-y-0 left-0 z-40 bg-[#0a0505]/95 backdrop-blur-2xl border-r border-white/10 shadow-2xl
+                fixed inset-y-0 left-0 z-40 bg-[#0f172a]/95 backdrop-blur-2xl border-r border-slate-700 shadow-2xl
                 transition-all duration-500 ease-in-out flex flex-col overflow-hidden
-                md:relative md:inset-auto md:h-screen md:bg-[#0a0505]/60
+                md:relative md:inset-auto md:h-screen md:bg-[#0f172a]/80
             `}
             style={{ 
                 width: isSidebarOpen ? '24rem' : '0rem', 
                 opacity: isSidebarOpen ? 1 : 0,
-                // On mobile, if hidden, pointer events none so clicks pass through
                 pointerEvents: isSidebarOpen ? 'auto' : 'none'
             }}
        >
             <div className="p-6 h-full overflow-y-auto custom-scrollbar flex flex-col gap-6 w-[24rem]">
                  <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <div className="p-2 bg-gradient-to-br from-rose-900 to-black rounded-xl border border-white/10 shadow-lg">
-                            <LogoIcon className="w-6 h-6 text-rose-400" />
+                        <div className="p-2 bg-gradient-to-br from-slate-800 to-black rounded-xl border border-slate-600 shadow-lg">
+                            <LogoIcon className="w-6 h-6 text-cyan-400" />
                         </div>
-                        <h2 className="text-lg font-bold text-stone-200 whitespace-nowrap">پنل تنظیمات</h2>
+                        <h2 className="text-lg font-bold text-slate-200 whitespace-nowrap">پنل تنظیمات</h2>
                     </div>
-                    {/* Close button for mobile */}
-                    <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-stone-400 hover:text-white">
+                    <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-slate-400 hover:text-white">
                         <ChevronRightIcon className="w-6 h-6" />
                     </button>
                 </div>
 
                 <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
                     
-                    {/* Company Names Inputs */}
-                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5 flex flex-col gap-3">
-                        <div className="flex items-center gap-2 pb-2 border-b border-white/5">
+                    {/* Company Names Inputs - Enhanced */}
+                    <div className="glass-card p-4 rounded-2xl bg-[#1e293b]/40 border border-slate-700 flex flex-col gap-3">
+                        <div className="flex items-center gap-2 pb-2 border-b border-slate-700">
                              <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_10px_cyan]"></div>
-                             <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">مشخصات طرفین</h3>
+                             <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">تعریف طرفین حساب</h3>
                         </div>
-                        <div className="space-y-2">
-                             <div>
-                                 <label className="text-[10px] text-stone-400 font-bold block mb-1">نام شرکت (شما)</label>
-                                 <input 
-                                    type="text" 
-                                    value={companyName}
-                                    onChange={(e) => setCompanyName(e.target.value)}
-                                    className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white text-xs outline-none focus:border-cyan-500 transition-colors"
-                                 />
+                        <div className="space-y-3">
+                             <div className="grid grid-cols-1 gap-2">
+                                <input type="text" placeholder="نام شرکت اصلی" value={definedNames.company} onChange={(e) => setDefinedNames({...definedNames, company: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
+                                <input type="text" placeholder="نام طرف حساب ۱" value={definedNames.party1} onChange={(e) => setDefinedNames({...definedNames, party1: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
+                                <input type="text" placeholder="نام طرف حساب ۲" value={definedNames.party2} onChange={(e) => setDefinedNames({...definedNames, party2: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
                              </div>
-                             <div>
-                                 <label className="text-[10px] text-stone-400 font-bold block mb-1">نام طرف حساب</label>
-                                 <input 
-                                    type="text" 
-                                    value={counterpartyName}
-                                    onChange={(e) => setCounterpartyName(e.target.value)}
-                                    className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1.5 text-white text-xs outline-none focus:border-cyan-500 transition-colors"
-                                 />
+                             
+                             <div className="pt-2 border-t border-slate-700/50">
+                                 <p className="text-[10px] text-slate-400 mb-2">انتساب نام به فایل‌ها:</p>
+                                 <div className="flex flex-col gap-2">
+                                     <div className="flex items-center justify-between">
+                                         <span className="text-xs text-slate-300">فایل اول (راست):</span>
+                                         <select value={fileAMapping} onChange={(e) => setFileAMapping(e.target.value)} className="bg-slate-800 border border-slate-600 rounded px-1 py-1 text-xs text-white w-32">
+                                             <option value="company">{definedNames.company}</option>
+                                             <option value="party1">{definedNames.party1}</option>
+                                             <option value="party2">{definedNames.party2}</option>
+                                         </select>
+                                     </div>
+                                     <div className="flex items-center justify-between">
+                                         <span className="text-xs text-slate-300">فایل دوم (چپ):</span>
+                                         <select value={fileBMapping} onChange={(e) => setFileBMapping(e.target.value)} className="bg-slate-800 border border-slate-600 rounded px-1 py-1 text-xs text-white w-32">
+                                             <option value="company">{definedNames.company}</option>
+                                             <option value="party1">{definedNames.party1}</option>
+                                             <option value="party2">{definedNames.party2}</option>
+                                         </select>
+                                     </div>
+                                 </div>
                              </div>
                         </div>
                     </div>
 
                     {/* Balance Input Section */}
-                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
+                    <div className="glass-card p-4 rounded-2xl bg-[#1e293b]/40 border border-slate-700">
                         <BalanceInput 
                             balances={balances}
                             onBalanceChange={setBalances}
-                            fileAName={fileA?.name || 'فایل اول'}
-                            fileBName={fileB?.name || 'فایل دوم'}
+                            fileAName={getMappedName(fileAMapping)}
+                            fileBName={getMappedName(fileBMapping)}
                         />
                     </div>
 
                     {/* Options Section */}
-                    <div className="glass-card p-4 rounded-2xl bg-[#140c0c]/40 border border-white/5">
+                    <div className="glass-card p-4 rounded-2xl bg-[#1e293b]/40 border border-slate-700">
                         <ReconciliationOptions 
                             options={reconOptions}
                             onOptionsChange={setReconOptions}
@@ -335,12 +347,12 @@ export default function App() {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="pt-4 border-t border-white/5 flex flex-col gap-3">
+                    <div className="pt-4 border-t border-slate-700 flex flex-col gap-3">
                         {filesLoaded && !results && (
                             <button 
                                 onClick={handleReconcile}
                                 disabled={!canReconcile}
-                                className="w-full py-3 bg-gradient-to-r from-rose-700 to-red-900 hover:from-rose-600 hover:to-red-800 text-white rounded-xl shadow-[0_0_20px_rgba(225,29,72,0.3)] transition-all font-bold text-sm active:scale-95 disabled:opacity-50 disabled:shadow-none relative overflow-hidden group"
+                                className="w-full py-3 bg-gradient-to-r from-cyan-700 to-blue-900 hover:from-cyan-600 hover:to-blue-800 text-white rounded-xl shadow-[0_0_20px_rgba(8,145,178,0.3)] transition-all font-bold text-sm active:scale-95 disabled:opacity-50 disabled:shadow-none relative overflow-hidden group"
                             >
                                 <span className="relative z-10">{isReconciling ? 'در حال پردازش...' : 'اجرای عملیات مغایرت‌گیری'}</span>
                                 <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:animate-shimmer"></div>
@@ -350,14 +362,14 @@ export default function App() {
                         {results && (
                              <button 
                                 onClick={handleReconcile}
-                                className="w-full py-3 bg-cyan-800 hover:bg-cyan-700 text-white rounded-xl shadow-[0_0_15px_rgba(8,145,178,0.3)] transition-all font-bold text-xs"
+                                className="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl shadow-lg transition-all font-bold text-xs"
                             >
                                 اعمال مجدد تنظیمات
                             </button>
                         )}
 
                         {filesLoaded && (
-                            <button onClick={handleReset} className="w-full py-3 bg-[#1a1010] hover:bg-red-500/10 text-stone-400 hover:text-red-400 border border-white/5 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs whitespace-nowrap">
+                            <button onClick={handleReset} className="w-full py-3 bg-[#1e1e1e] hover:bg-red-900/30 text-slate-400 hover:text-red-400 border border-slate-700 hover:border-red-500/30 rounded-xl transition-all font-bold text-xs whitespace-nowrap">
                                 شروع مجدد / بارگذاری فایل جدید
                             </button>
                         )}
@@ -365,8 +377,8 @@ export default function App() {
                 </div>
                 
                 {!filesLoaded && (
-                    <div className="mt-auto p-4 rounded-xl bg-rose-500/5 border border-rose-500/10 text-center">
-                        <p className="text-xs text-rose-400/80 leading-relaxed">
+                    <div className="mt-auto p-4 rounded-xl bg-slate-800 border border-slate-700 text-center">
+                        <p className="text-xs text-slate-400 leading-relaxed">
                             برای فعال شدن تنظیمات، لطفاً فایل‌های اکسل خود را در بخش مربوطه بارگذاری نمایید.
                         </p>
                     </div>
@@ -379,12 +391,12 @@ export default function App() {
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className={`
                 fixed top-1/2 left-0 z-50 transform -translate-y-1/2 
-                flex items-center gap-2 py-3 px-2 rounded-r-xl border border-l-0 border-white/10
+                flex items-center gap-2 py-3 px-2 rounded-r-xl border border-l-0 border-slate-700
                 transition-all duration-300 shadow-[0_0_20px_rgba(0,0,0,0.5)]
                 group hover:pl-4
                 ${isSidebarOpen 
-                    ? 'translate-x-[24rem] bg-[#0a0505] text-rose-400 border-rose-500/30' 
-                    : 'translate-x-0 bg-[#0a0505]/80 backdrop-blur-md text-stone-400 hover:text-white hover:bg-rose-900/80'}
+                    ? 'translate-x-[24rem] bg-[#0f172a] text-cyan-400 border-cyan-500/30' 
+                    : 'translate-x-0 bg-[#0f172a]/90 backdrop-blur-md text-slate-400 hover:text-white hover:bg-slate-800'}
             `}
             style={{ writingMode: 'vertical-rl' }}
        >
@@ -398,14 +410,14 @@ export default function App() {
             </span>
        </button>
        
-       {/* --- Animated Guide Overlay --- */}
+       {/* --- Animated Guide Overlay (UPDATED TEXT) --- */}
        {showGuide && (
            <div className="fixed top-1/2 left-16 z-50 transform -translate-y-1/2 flex items-center animate-bounce-slow pointer-events-none">
-               <div className="bg-rose-600 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-[0_0_15px_rgba(225,29,72,0.6)] relative whitespace-nowrap">
-                   نام شرکت و طرف حساب را وارد کنید
-                   <div className="absolute left-[-6px] top-1/2 transform -translate-y-1/2 w-0 h-0 border-t-[6px] border-t-transparent border-r-[8px] border-r-rose-600 border-b-[6px] border-b-transparent"></div>
+               <div className="bg-cyan-700 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-[0_0_15px_rgba(8,145,178,0.6)] relative whitespace-nowrap">
+                   لطفا برای ادامه مسیر به تنظیمات بروید
+                   <div className="absolute left-[-6px] top-1/2 transform -translate-y-1/2 w-0 h-0 border-t-[6px] border-t-transparent border-r-[8px] border-r-cyan-700 border-b-[6px] border-b-transparent"></div>
                </div>
-               <ArrowLeftIcon className="w-12 h-12 text-rose-500 ml-2 animate-pulse" />
+               <ArrowLeftIcon className="w-12 h-12 text-cyan-500 ml-2 animate-pulse" />
            </div>
        )}
 

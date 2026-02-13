@@ -39,15 +39,15 @@ const formatDate = (date: Date): string => {
     }
 };
 
-// Generic Transaction Row Component
+// Generic Transaction Row Component (Standard)
 const TransactionRow: React.FC<{ transaction: Transaction, className?: string, showTracking?: boolean }> = ({ transaction, className, showTracking }) => (
     <tr className={className}>
-        <td className="p-3 text-sm text-slate-400 border-b border-white/5">{transaction.row}</td>
-        {showTracking && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{transaction.tracking || ''}</td>}
-        <td className="p-3 text-sm text-slate-300 border-b border-white/5">{formatDate(transaction.date)}</td>
-        <td className="p-3 text-sm text-slate-200 border-b border-white/5">{transaction.description}</td>
-        <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-        <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+        <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{transaction.row}</td>
+        {showTracking && <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{transaction.tracking || ''}</td>}
+        <td className="p-2 text-sm text-slate-300 border-b border-slate-700/50 whitespace-nowrap">{formatDate(transaction.date)}</td>
+        <td className="p-2 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
+        <td className="p-2 text-sm font-mono text-amber-400 border-b border-slate-700/50">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+        <td className="p-2 text-sm font-mono text-sky-400 border-b border-slate-700/50">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
     </tr>
 );
 
@@ -64,8 +64,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   groupingMode = 'monthly'
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  
-  // State for Dynamic Filters
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
 
   const hasTrackingData = useMemo(() => {
@@ -94,7 +92,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       setFilters(prev => ({ ...prev, [colKey]: value }));
   };
 
-  // Helper to filter a single transaction
   const checkFilter = (t: Transaction, prefix: string = '') => {
       if (!t) return false;
       const fDate = filters[`${prefix}date`] || '';
@@ -112,7 +109,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       return matchDate && matchDesc && matchDeb && matchCred && matchTrack;
   };
 
-  // --- FILTERING LOGIC ---
   const filteredUnmatched = useMemo(() => {
       if (!unmatchedData) return [];
       return unmatchedData.filter(t => checkFilter(t));
@@ -120,25 +116,20 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
   const filteredUnmatchedB = useMemo(() => {
       if (!unmatchedDataB) return [];
-      return unmatchedDataB.filter(t => checkFilter(t, 'b_')); // Use prefix for Side B filters
+      return unmatchedDataB.filter(t => checkFilter(t, 'b_')); 
   }, [unmatchedDataB, filters]);
 
   const filteredMatched = useMemo(() => {
       if (!matchedData) return [];
       return matchedData.filter(m => {
-          // For grouped, just check first item of A for simplicity or improve logic
           const tA = m.type === 'one-to-one' ? m.a : m.a[0];
           const tB = m.type === 'one-to-one' ? m.b : m.b[0];
-          // Check filters for Side A OR Side B (if matches either, keep it)
           const sideA = checkFilter(tA);
           const sideB = checkFilter(tB, 'b_'); 
-          // Actually for matched table, we have separate filters for left/right columns
           return sideA && sideB;
       });
   }, [matchedData, filters]);
 
-
-  // --- TOTAL CALCULATION (Dynamic) ---
   const calculateTotals = (data: Transaction[]) => {
       return data.reduce((acc, t) => ({
           deb: acc.deb + t.debit,
@@ -160,56 +151,59 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       }, { aDeb: 0, aCred: 0, bDeb: 0, bCred: 0 });
   }, [filteredMatched]);
 
-
-  // --- RENDERERS ---
-
   const renderFilterInput = (key: string, placeholder: string) => (
       <input
           type="text"
           placeholder={placeholder}
           value={filters[key] || ''}
           onChange={(e) => handleFilterChange(key, e.target.value)}
-          className="w-full bg-[#1f1020] text-xs text-rose-200 border border-rose-900/30 rounded px-1 py-0.5 outline-none focus:border-rose-500 placeholder-rose-900/50"
+          className="w-full bg-[#0f172a] text-xs text-slate-200 border border-slate-700 rounded px-1 py-0.5 outline-none focus:border-cyan-500 placeholder-slate-600"
       />
   );
 
+  // Standard Unmatched Row
   const renderUnmatchedRow = (transaction: Transaction, index: number) => {
-    // Distinct Operational Parameter Rows (darker/different background)
-    const rowClass = index % 2 === 0 ? 'bg-[#2d1b36]' : 'bg-[#3d1f2b]'; 
-    
+    const rowClass = index % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800'; 
     return (
       <React.Fragment key={transaction.id}>
-        <tr className={`hover:bg-rose-900/20 transition-colors ${rowClass}`}>
-          <td className="p-3 text-sm text-slate-400 border-b border-white/5">{transaction.row}</td>
-          {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{transaction.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 border-b border-white/5">{formatDate(transaction.date)}</td>
-          <td className="p-3 text-sm text-slate-200 border-b border-white/5">{transaction.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
+        <tr className={`hover:bg-slate-700 transition-colors ${rowClass}`}>
+          <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50">{transaction.row}</td>
+          {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50">{transaction.tracking || ''}</td>}
+          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50">{formatDate(transaction.date)}</td>
+          <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50">{transaction.description}</td>
+          <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
         </tr>
       </React.Fragment>
     );
   };
   
+  // Matched Row with MIRROR LAYOUT (Side B reversed)
   const renderMatchedRow = (match: Match, index: number) => {
     const rowId = match.type === 'one-to-one' ? match.a.id + match.b.id : match.a[0].id + match.b[0].id;
     const isExpanded = expandedRows.has(rowId);
     
-    // Fixed layout for matched items
     if (match.type === 'one-to-one') {
       return (
-        <tr key={rowId} className={index % 2 === 0 ? 'bg-[#2d1b36]' : 'bg-[#3d1f2b]'}>
-          {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{match.a.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 border-b border-white/5">{formatDate(match.a.date)}</td>
-          <td className="p-3 text-sm text-slate-200 border-b border-white/5">{match.a.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
-          <td className="w-px bg-rose-900/50"></td>
-          {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{match.b.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 border-b border-white/5">{formatDate(match.b.date)}</td>
-          <td className="p-3 text-sm text-slate-200 border-b border-white/5">{match.b.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
+        <tr key={rowId} className={index % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800'}>
+          {/* Side A (Standard) */}
+          <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{match.a.row}</td>
+          {hasTrackingData && <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{match.a.tracking || ''}</td>}
+          <td className="p-2 text-sm text-slate-300 border-b border-slate-700/50 whitespace-nowrap">{formatDate(match.a.date)}</td>
+          <td className="p-2 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={match.a.description}>{match.a.description}</td>
+          <td className="p-2 text-sm font-mono text-amber-400 border-b border-slate-700/50">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
+          <td className="p-2 text-sm font-mono text-sky-400 border-b border-slate-700/50">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
+          
+          {/* Spine */}
+          <td className="w-px bg-cyan-500/50"></td>
+          
+          {/* Side B (Reversed for Mirror Effect) */}
+          <td className="p-2 text-sm font-mono text-sky-400 border-b border-slate-700/50">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
+          <td className="p-2 text-sm font-mono text-amber-400 border-b border-slate-700/50">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
+          <td className="p-2 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={match.b.description}>{match.b.description}</td>
+          <td className="p-2 text-sm text-slate-300 border-b border-slate-700/50 whitespace-nowrap">{formatDate(match.b.date)}</td>
+          {hasTrackingData && <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{match.b.tracking || ''}</td>}
+          <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{match.b.row}</td>
         </tr>
       );
     }
@@ -219,28 +213,28 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     const sideB = match.b;
     const totalA = sideA.reduce((sum, t) => sum + (t.debit || t.credit), 0);
     const totalB = sideB.reduce((sum, t) => sum + (t.debit || t.credit), 0);
-    const colsA = hasTrackingData ? 5 : 4;
+    const colsA = hasTrackingData ? 6 : 5;
     const colsB = hasTrackingData ? 6 : 5;
 
     return (
         <React.Fragment key={rowId}>
-            <tr onClick={() => toggleRowExpansion(rowId)} className={`cursor-pointer border-b border-rose-900/30 ${index % 2 === 0 ? 'bg-[#4a2c2c]' : 'bg-[#4a2c2c]/80'} hover:bg-rose-900/40`}>
-                <td colSpan={colsA} className="p-3 font-semibold text-rose-100">
+            <tr onClick={() => toggleRowExpansion(rowId)} className={`cursor-pointer border-b border-slate-700 ${index % 2 === 0 ? 'bg-slate-700' : 'bg-slate-600'} hover:bg-slate-500`}>
+                <td colSpan={colsA} className="p-3 font-semibold text-slate-200">
                     <div className="flex items-center gap-2">
                         <span>{isExpanded ? '▼' : '►'}</span>
                         <span>{sideA.length} آیتم (مجموع: {currencyFormatter.format(totalA)})</span>
                     </div>
                 </td>
-                <td className="w-px bg-rose-900/50"></td>
-                <td colSpan={colsB} className="p-3 font-semibold text-rose-100">
-                    <div className="flex items-center gap-2">
-                        <span>{isExpanded ? '▼' : '►'}</span>
+                <td className="w-px bg-cyan-500/50"></td>
+                <td colSpan={colsB} className="p-3 font-semibold text-slate-200">
+                    <div className="flex items-center gap-2 justify-end">
                         <span>{sideB.length} آیتم (مجموع: {currencyFormatter.format(totalB)})</span>
+                        <span>{isExpanded ? '▼' : '◄'}</span>
                     </div>
                 </td>
             </tr>
             {isExpanded && (
-                <tr className="bg-black/20">
+                <tr className="bg-black/30">
                     <td colSpan={colsA} className="p-0 align-top">
                         <table className="w-full">
                             <tbody>
@@ -248,7 +242,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                             </tbody>
                         </table>
                     </td>
-                    <td className="w-px bg-rose-900/50"></td>
+                    <td className="w-px bg-cyan-500/50"></td>
                     <td colSpan={colsB} className="p-0 align-top">
                          <table className="w-full">
                             <tbody>
@@ -262,11 +256,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     );
   };
   
-  const colCountA = hasTrackingData ? 5 : 4;
+  const colCountA = hasTrackingData ? 6 : 5;
   const colCountB = hasTrackingData ? 6 : 5;
   const unmatchedColSpan = hasTrackingData ? 6 : 5;
 
-  // Grouping Logic for Render
   const renderGroupedUnmatched = () => {
       const dataToRender = filteredUnmatched;
       if (!dataToRender) return null;
@@ -290,19 +283,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
           return (
               <React.Fragment key={date}>
-                  {/* Date Header */}
-                  <tr className="bg-[#4a2c2c] sticky top-0 z-10 border-b border-rose-500/30 shadow-md">
-                      <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-rose-200 text-center tracking-widest">
+                  <tr className="bg-slate-700 sticky top-0 z-10 border-b border-slate-600 shadow-md">
+                      <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-slate-200 text-center tracking-widest">
                           {date}
                       </td>
                   </tr>
-                  
-                  {/* Rows */}
                   {group.map((t, idx) => renderUnmatchedRow(t, idx))}
-
-                  {/* Daily Subtotal */}
-                  <tr className="bg-[#2d1b36] border-t border-rose-900/50 font-bold text-xs">
-                      <td colSpan={hasTrackingData ? 4 : 3} className="p-2 text-rose-300 text-left pl-4">
+                  <tr className="bg-slate-800 border-t border-slate-700 font-bold text-xs">
+                      <td colSpan={hasTrackingData ? 4 : 3} className="p-2 text-slate-400 text-left pl-4">
                           جمع روز {date}:
                       </td>
                       <td className="p-2 font-mono text-amber-400 bg-amber-900/10">
@@ -318,35 +306,34 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   };
 
   const renderMirrorView = () => {
-      // Just render A and B side by side based on index
-      const maxRows = Math.max(filteredUnmatched.length, filteredUnmatchedB.length);
+      const maxRows = Math.max(filteredUnmatched.length, filteredUnmatchedB?.length || 0);
       const rows = [];
       
       for(let i=0; i<maxRows; i++) {
           const tA = filteredUnmatched[i];
-          const tB = filteredUnmatchedB[i];
-          const rowClass = i % 2 === 0 ? 'bg-[#2d1b36]' : 'bg-[#3d1f2b]';
+          const tB = filteredUnmatchedB ? filteredUnmatchedB[i] : undefined;
+          const rowClass = i % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800';
 
           rows.push(
               <tr key={i} className={rowClass}>
-                  {/* Side A */}
-                  <td className="p-3 text-sm text-slate-400 border-b border-white/5">{tA ? tA.row : ''}</td>
-                  {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{tA ? tA.tracking : ''}</td>}
-                  <td className="p-3 text-sm text-slate-300 border-b border-white/5">{tA ? formatDate(tA.date) : ''}</td>
-                  <td className="p-3 text-sm text-slate-200 border-b border-white/5 truncate max-w-[150px]" title={tA?.description}>{tA ? tA.description : ''}</td>
-                  <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
-                  <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
+                  {/* Side A - Standard Order */}
+                  <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{tA ? tA.row : ''}</td>
+                  {hasTrackingData && <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{tA ? tA.tracking : ''}</td>}
+                  <td className="p-2 text-sm text-slate-300 border-b border-slate-700/50">{tA ? formatDate(tA.date) : ''}</td>
+                  <td className="p-2 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={tA?.description}>{tA ? tA.description : ''}</td>
+                  <td className="p-2 text-sm font-mono text-amber-400 border-b border-slate-700/50">{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
+                  <td className="p-2 text-sm font-mono text-sky-400 border-b border-slate-700/50">{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
                   
-                  {/* Divider */}
-                  <td className="w-px bg-rose-900/50"></td>
+                  {/* Spine */}
+                  <td className="w-px bg-cyan-500/50"></td>
 
-                  {/* Side B */}
-                  <td className="p-3 text-sm text-slate-400 border-b border-white/5">{tB ? tB.row : ''}</td>
-                  {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-white/5">{tB ? tB.tracking : ''}</td>}
-                  <td className="p-3 text-sm text-slate-300 border-b border-white/5">{tB ? formatDate(tB.date) : ''}</td>
-                  <td className="p-3 text-sm text-slate-200 border-b border-white/5 truncate max-w-[150px]" title={tB?.description}>{tB ? tB.description : ''}</td>
-                  <td className="p-3 text-sm font-mono text-amber-400 border-b border-white/5">{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
-                  <td className="p-3 text-sm font-mono text-sky-400 border-b border-white/5">{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
+                  {/* Side B - Reversed Order */}
+                  <td className="p-2 text-sm font-mono text-sky-400 border-b border-slate-700/50">{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
+                  <td className="p-2 text-sm font-mono text-amber-400 border-b border-slate-700/50">{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
+                  <td className="p-2 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={tB?.description}>{tB ? tB.description : ''}</td>
+                  <td className="p-2 text-sm text-slate-300 border-b border-slate-700/50">{tB ? formatDate(tB.date) : ''}</td>
+                  {hasTrackingData && <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{tB ? tB.tracking : ''}</td>}
+                  <td className="p-2 text-sm text-slate-400 border-b border-slate-700/50">{tB ? tB.row : ''}</td>
               </tr>
           );
       }
@@ -356,45 +343,45 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const isMatchedOrMirror = !isUnmatched || isMirrorView;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-rose-900/30">
-      {tableName && <h3 className="text-lg font-semibold mb-4 text-rose-200 p-2">{tableName}</h3>}
+    <div className="overflow-x-auto rounded-lg border border-slate-700">
+      {tableName && <h3 className="text-lg font-semibold mb-4 text-slate-200 p-2">{tableName}</h3>}
       <table className="w-full text-right table-fixed border-collapse">
-        <thead className="bg-[#4a2c2c] text-rose-100">
+        <thead className="bg-slate-800 text-slate-100">
           {/* Header Row 1: File Names (Only for Matched/Mirror) */}
           {isMatchedOrMirror && (
               <tr>
-                <th colSpan={colCountA} className="p-3 text-sm font-bold text-center border-b border-rose-800">{fileAName}</th>
-                <th className="w-px bg-rose-900 border-b border-rose-800"></th>
-                <th colSpan={colCountB} className="p-3 text-sm font-bold text-center border-b border-rose-800">{fileBName}</th>
+                <th colSpan={colCountA} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileAName}</th>
+                <th className="w-px bg-cyan-500/50 border-b border-slate-600"></th>
+                <th colSpan={colCountB} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileBName}</th>
               </tr>
           )}
           
-          {/* Header Row 2: Columns */}
-          <tr>
-            {/* Side A / Single */}
-            <th className="p-3 text-xs font-bold w-12">ردیف</th>
-            {hasTrackingData && <th className="p-3 text-xs font-bold w-20">ردگیری</th>}
-            <th className="p-3 text-xs font-bold w-24">تاریخ</th>
-            <th className="p-3 text-xs font-bold">شرح</th>
-            <th className="p-3 text-xs font-bold w-28">بدهکار</th>
-            <th className="p-3 text-xs font-bold w-28">بستانکار</th>
+          {/* Header Row 2: Columns - Modified for Mirror Layout */}
+          <tr className="bg-slate-800">
+            {/* Side A / Single (Standard Order) */}
+            <th className="p-3 text-xs font-bold w-12 text-slate-400">ردیف</th>
+            {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
+            <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
+            <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
+            <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
+            <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
             
-            {/* Side B (if matched/mirror) */}
+            {/* Side B (Mirrored Order) */}
             {isMatchedOrMirror && (
                 <>
-                    <th className="w-px bg-rose-900"></th>
-                    <th className="p-3 text-xs font-bold w-12">ردیف</th>
-                    {hasTrackingData && <th className="p-3 text-xs font-bold w-20">ردگیری</th>}
-                    <th className="p-3 text-xs font-bold w-24">تاریخ</th>
-                    <th className="p-3 text-xs font-bold">شرح</th>
-                    <th className="p-3 text-xs font-bold w-28">بدهکار</th>
-                    <th className="p-3 text-xs font-bold w-28">بستانکار</th>
+                    <th className="w-px bg-cyan-500/50"></th>
+                    <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
+                    <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
+                    <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
+                    <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
+                    {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
+                    <th className="p-3 text-xs font-bold w-12 text-slate-400">ردیف</th>
                 </>
             )}
           </tr>
 
-          {/* Header Row 3: Filters */}
-          <tr className="bg-[#3d1f2b]">
+          {/* Header Row 3: Filters (Matches Column Order) */}
+          <tr className="bg-slate-700">
              <th className="p-1"></th>
              {hasTrackingData && <th className="p-1">{renderFilterInput('track', 'فیلتر')}</th>}
              <th className="p-1">{renderFilterInput('date', 'فیلتر')}</th>
@@ -404,13 +391,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
              {isMatchedOrMirror && (
                  <>
-                    <th className="w-px bg-rose-900"></th>
-                    <th className="p-1"></th>
-                    {hasTrackingData && <th className="p-1">{renderFilterInput('b_track', 'فیلتر')}</th>}
-                    <th className="p-1">{renderFilterInput('b_date', 'فیلتر')}</th>
-                    <th className="p-1">{renderFilterInput('b_desc', 'جستجو...')}</th>
-                    <th className="p-1">{renderFilterInput('b_deb', 'مبلغ')}</th>
+                    <th className="w-px bg-cyan-500/50"></th>
+                    {/* Mirror Side B Filters */}
                     <th className="p-1">{renderFilterInput('b_cred', 'مبلغ')}</th>
+                    <th className="p-1">{renderFilterInput('b_deb', 'مبلغ')}</th>
+                    <th className="p-1">{renderFilterInput('b_desc', 'جستجو...')}</th>
+                    <th className="p-1">{renderFilterInput('b_date', 'فیلتر')}</th>
+                    {hasTrackingData && <th className="p-1">{renderFilterInput('b_track', 'فیلتر')}</th>}
+                    <th className="p-1"></th>
                  </>
              )}
           </tr>
@@ -426,10 +414,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           )}
         </tbody>
 
-        {/* Dynamic Totals Footer */}
+        {/* Dynamic Totals Footer - Mirrored */}
         <tfoot>
-             <tr className="bg-[#4a2c2c] font-bold text-xs sticky bottom-0 border-t border-rose-500 shadow-[0_-5px_10px_rgba(0,0,0,0.3)]">
-                <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-rose-200">
+             <tr className="bg-slate-800 font-bold text-xs sticky bottom-0 border-t border-slate-600 shadow-[0_-5px_10px_rgba(0,0,0,0.3)]">
+                <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-slate-400">
                     جمع کل (فیلتر شده)
                 </td>
                 <td className="p-3 font-mono text-amber-400 bg-black/20">
@@ -441,15 +429,16 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                 
                 {isMatchedOrMirror && (
                     <>
-                        <td className="w-px bg-rose-900"></td>
-                        <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-rose-200">
-                            جمع کل (فیلتر شده)
+                        <td className="w-px bg-cyan-500/50"></td>
+                        {/* Mirrored Totals */}
+                        <td className="p-3 font-mono text-sky-400 bg-black/20">
+                            {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}
                         </td>
                         <td className="p-3 font-mono text-amber-400 bg-black/20">
                             {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.deb : totalsMatched.bDeb)}
                         </td>
-                        <td className="p-3 font-mono text-sky-400 bg-black/20">
-                            {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}
+                        <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-slate-400">
+                            جمع کل (فیلتر شده)
                         </td>
                     </>
                 )}
@@ -460,8 +449,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       {/* Empty State */}
       {((isUnmatched && filteredUnmatched.length === 0) || 
         (!isUnmatched && !isMirrorView && filteredMatched.length === 0) ||
-        (isMirrorView && filteredUnmatched.length === 0 && filteredUnmatchedB?.length === 0)) && (
-        <div className="text-center py-8 text-rose-300/50">
+        (isMirrorView && filteredUnmatched.length === 0 && (!unmatchedDataB || unmatchedDataB.length === 0))) && (
+        <div className="text-center py-8 text-slate-500">
           <p>هیچ موردی با فیلترهای فعلی یافت نشد.</p>
         </div>
       )}
