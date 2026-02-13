@@ -283,7 +283,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
           return (
               <React.Fragment key={date}>
-                  <tr className="bg-slate-700 sticky top-0 z-10 border-b border-slate-600 shadow-md">
+                  <tr className="bg-slate-700 sticky top-12 z-10 border-b border-slate-600 shadow-md">
                       <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-slate-200 text-center tracking-widest">
                           {date}
                       </td>
@@ -342,118 +342,151 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
   const isMatchedOrMirror = !isUnmatched || isMirrorView;
 
+  // CSS for right scrollbar hack (ltr container, rtl content)
+  const scrollContainerStyle = {
+      direction: 'ltr' as const,
+  };
+  const contentStyle = {
+      direction: 'rtl' as const,
+  };
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-700">
-      {tableName && <h3 className="text-lg font-semibold mb-4 text-slate-200 p-2">{tableName}</h3>}
-      <table className="w-full text-right table-fixed border-collapse">
-        <thead className="bg-slate-800 text-slate-100">
-          {/* Header Row 1: File Names (Only for Matched/Mirror) */}
-          {isMatchedOrMirror && (
-              <tr>
-                <th colSpan={colCountA} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileAName}</th>
-                <th className="w-px bg-cyan-500/50 border-b border-slate-600"></th>
-                <th colSpan={colCountB} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileBName}</th>
-              </tr>
-          )}
-          
-          {/* Header Row 2: Columns - Modified for Mirror Layout */}
-          <tr className="bg-slate-800">
-            {/* Side A / Single (Standard Order) */}
-            <th className="p-3 text-xs font-bold w-12 text-slate-400">ردیف</th>
-            {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
-            <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
-            <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
-            <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
-            <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
-            
-            {/* Side B (Mirrored Order) */}
-            {isMatchedOrMirror && (
-                <>
-                    <th className="w-px bg-cyan-500/50"></th>
-                    <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
-                    <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
-                    <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
-                    <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
-                    {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
+    <div className="rounded-lg border border-slate-700 bg-slate-900 flex flex-col h-[70vh]">
+      {tableName && <h3 className="text-lg font-semibold mb-2 text-slate-200 p-2">{tableName}</h3>}
+      
+      {/* Scrollable Container with Right Scrollbar via LTR trick */}
+      <div 
+        className="flex-1 overflow-auto custom-scrollbar" 
+        style={scrollContainerStyle}
+      >
+          <div style={contentStyle}>
+              <table className="w-full text-right table-fixed border-collapse min-w-[1200px]">
+                <thead className="bg-slate-800 text-slate-100 sticky top-0 z-20 shadow-md">
+                  {/* Header Row 1: File Names (Only for Matched/Mirror) */}
+                  {isMatchedOrMirror && (
+                      <tr>
+                        <th colSpan={colCountA} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileAName}</th>
+                        <th className="w-px bg-cyan-500/50 border-b border-slate-600 bg-slate-800"></th>
+                        <th colSpan={colCountB} className="p-3 text-sm font-bold text-center border-b border-slate-600 bg-slate-800">{fileBName}</th>
+                      </tr>
+                  )}
+                  
+                  {/* Header Row 2: Columns - Modified for Mirror Layout */}
+                  <tr className="bg-slate-800">
+                    {/* Side A / Single (Standard Order) */}
                     <th className="p-3 text-xs font-bold w-12 text-slate-400">ردیف</th>
-                </>
-            )}
-          </tr>
+                    {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
+                    <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
+                    <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
+                    <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
+                    <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
+                    
+                    {/* Side B (Mirrored Order) */}
+                    {isMatchedOrMirror && (
+                        <>
+                            <th className="w-px bg-cyan-500/50"></th>
+                            <th className="p-3 text-xs font-bold w-24 text-sky-400">بستانکار</th>
+                            <th className="p-3 text-xs font-bold w-24 text-amber-400">بدهکار</th>
+                            <th className="p-3 text-xs font-bold text-slate-200">شرح</th>
+                            <th className="p-3 text-xs font-bold w-24 text-slate-300">تاریخ</th>
+                            {hasTrackingData && <th className="p-3 text-xs font-bold w-20 text-slate-400">ردگیری</th>}
+                            <th className="p-3 text-xs font-bold w-12 text-slate-400">ردیف</th>
+                        </>
+                    )}
+                  </tr>
 
-          {/* Header Row 3: Filters (Matches Column Order) */}
-          <tr className="bg-slate-700">
-             <th className="p-1"></th>
-             {hasTrackingData && <th className="p-1">{renderFilterInput('track', 'فیلتر')}</th>}
-             <th className="p-1">{renderFilterInput('date', 'فیلتر')}</th>
-             <th className="p-1">{renderFilterInput('desc', 'جستجو...')}</th>
-             <th className="p-1">{renderFilterInput('deb', 'مبلغ')}</th>
-             <th className="p-1">{renderFilterInput('cred', 'مبلغ')}</th>
+                  {/* Header Row 3: Filters (Matches Column Order) */}
+                  <tr className="bg-slate-700">
+                     <th className="p-1"></th>
+                     {hasTrackingData && <th className="p-1">{renderFilterInput('track', 'فیلتر')}</th>}
+                     <th className="p-1">{renderFilterInput('date', 'فیلتر')}</th>
+                     <th className="p-1">{renderFilterInput('desc', 'جستجو...')}</th>
+                     <th className="p-1">{renderFilterInput('deb', 'مبلغ')}</th>
+                     <th className="p-1">{renderFilterInput('cred', 'مبلغ')}</th>
 
-             {isMatchedOrMirror && (
-                 <>
-                    <th className="w-px bg-cyan-500/50"></th>
-                    {/* Mirror Side B Filters */}
-                    <th className="p-1">{renderFilterInput('b_cred', 'مبلغ')}</th>
-                    <th className="p-1">{renderFilterInput('b_deb', 'مبلغ')}</th>
-                    <th className="p-1">{renderFilterInput('b_desc', 'جستجو...')}</th>
-                    <th className="p-1">{renderFilterInput('b_date', 'فیلتر')}</th>
-                    {hasTrackingData && <th className="p-1">{renderFilterInput('b_track', 'فیلتر')}</th>}
-                    <th className="p-1"></th>
-                 </>
-             )}
-          </tr>
-        </thead>
-        
-        <tbody>
-          {isMirrorView ? renderMirrorView() : (
-              isUnmatched ? (
-                  groupingMode === 'daily' ? renderGroupedUnmatched() : filteredUnmatched.map(renderUnmatchedRow)
-              ) : (
-                  filteredMatched.map(renderMatchedRow)
-              )
-          )}
-        </tbody>
-
-        {/* Dynamic Totals Footer - Mirrored */}
-        <tfoot>
-             <tr className="bg-slate-800 font-bold text-xs sticky bottom-0 border-t border-slate-600 shadow-[0_-5px_10px_rgba(0,0,0,0.3)]">
-                <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-slate-400">
-                    جمع کل (فیلتر شده)
-                </td>
-                <td className="p-3 font-mono text-amber-400 bg-black/20">
-                    {currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aDeb : totalsUnmatchedA.deb)}
-                </td>
-                <td className="p-3 font-mono text-sky-400 bg-black/20">
-                    {currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aCred : totalsUnmatchedA.cred)}
-                </td>
+                     {isMatchedOrMirror && (
+                         <>
+                            <th className="w-px bg-cyan-500/50"></th>
+                            {/* Mirror Side B Filters */}
+                            <th className="p-1">{renderFilterInput('b_cred', 'مبلغ')}</th>
+                            <th className="p-1">{renderFilterInput('b_deb', 'مبلغ')}</th>
+                            <th className="p-1">{renderFilterInput('b_desc', 'جستجو...')}</th>
+                            <th className="p-1">{renderFilterInput('b_date', 'فیلتر')}</th>
+                            {hasTrackingData && <th className="p-1">{renderFilterInput('b_track', 'فیلتر')}</th>}
+                            <th className="p-1"></th>
+                         </>
+                     )}
+                  </tr>
+                </thead>
                 
-                {isMatchedOrMirror && (
-                    <>
-                        <td className="w-px bg-cyan-500/50"></td>
-                        {/* Mirrored Totals */}
-                        <td className="p-3 font-mono text-sky-400 bg-black/20">
-                            {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}
-                        </td>
-                        <td className="p-3 font-mono text-amber-400 bg-black/20">
-                            {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.deb : totalsMatched.bDeb)}
-                        </td>
+                <tbody>
+                  {isMirrorView ? renderMirrorView() : (
+                      isUnmatched ? (
+                          groupingMode === 'daily' ? renderGroupedUnmatched() : filteredUnmatched.map(renderUnmatchedRow)
+                      ) : (
+                          filteredMatched.map(renderMatchedRow)
+                      )
+                  )}
+                </tbody>
+
+                {/* Dynamic Totals Footer - Mirrored */}
+                <tfoot className="sticky bottom-0 z-20 bg-slate-800 border-t border-slate-600 shadow-[0_-5px_10px_rgba(0,0,0,0.3)]">
+                     <tr className="font-bold text-xs">
                         <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-slate-400">
                             جمع کل (فیلتر شده)
                         </td>
-                    </>
-                )}
-             </tr>
-        </tfoot>
-      </table>
+                        <td className="p-3 font-mono text-amber-400 bg-black/20">
+                            {currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aDeb : totalsUnmatchedA.deb)}
+                        </td>
+                        <td className="p-3 font-mono text-sky-400 bg-black/20">
+                            {currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aCred : totalsUnmatchedA.cred)}
+                        </td>
+                        
+                        {isMatchedOrMirror && (
+                            <>
+                                <td className="w-px bg-cyan-500/50"></td>
+                                {/* Mirrored Totals */}
+                                <td className="p-3 font-mono text-sky-400 bg-black/20">
+                                    {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}
+                                </td>
+                                <td className="p-3 font-mono text-amber-400 bg-black/20">
+                                    {currencyFormatter.format(isMirrorView ? totalsUnmatchedB.deb : totalsMatched.bDeb)}
+                                </td>
+                                <td colSpan={hasTrackingData ? 4 : 3} className="p-3 text-center text-slate-400">
+                                    جمع کل (فیلتر شده)
+                                </td>
+                            </>
+                        )}
+                     </tr>
+                </tfoot>
+              </table>
+          </div>
+      </div>
       
       {/* Empty State */}
       {((isUnmatched && filteredUnmatched.length === 0) || 
         (!isUnmatched && !isMirrorView && filteredMatched.length === 0) ||
         (isMirrorView && filteredUnmatched.length === 0 && (!unmatchedDataB || unmatchedDataB.length === 0))) && (
-        <div className="text-center py-8 text-slate-500">
+        <div className="text-center py-8 text-slate-500 border-t border-slate-700">
           <p>هیچ موردی با فیلترهای فعلی یافت نشد.</p>
         </div>
       )}
+      
+      {/* Custom Styles for Thicker Scrollbar */}
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #475569;
+            border-radius: 6px;
+            border: 2px solid #0f172a;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+      `}</style>
     </div>
   );
 };

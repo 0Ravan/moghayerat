@@ -4,6 +4,7 @@ import type { ReconciliationResult, Transaction, BalanceInfo, Balance } from '..
 
 interface PrintLayoutProps {
   results: ReconciliationResult;
+  companyName: string;
   partyAName: string;
   partyBName:string;
   balances?: BalanceInfo;
@@ -237,7 +238,7 @@ const StandardReconciliationView: React.FC<{
     );
 };
 
-export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, partyBName, balances, printType }) => {
+export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, companyName, partyAName, partyBName, balances, printType }) => {
   const today = new Date().toLocaleDateString('fa-IR', {
     year: 'numeric',
     month: 'long',
@@ -259,9 +260,12 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, partyAName, p
         <header className="text-center mb-8 pb-4 border-b-2 border-gray-400">
           <h1 className="text-3xl font-bold">صورت مغایرت استاندارد</h1>
           <p className="text-lg mt-2">
+            <strong>{companyName}</strong>
+          </p>
+          <p className="text-md mt-1">
             مابین <strong>{partyAName}</strong> و <strong>{partyBName}</strong>
           </p>
-          <p className="text-sm text-gray-600">تاریخ تهیه: {today}</p>
+          <p className="text-sm text-gray-600 mt-2">تاریخ تهیه: {today}</p>
         </header>
         
         <main>

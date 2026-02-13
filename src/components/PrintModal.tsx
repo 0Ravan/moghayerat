@@ -8,11 +8,12 @@ interface PrintModalProps {
   isOpen: boolean;
   onClose: () => void;
   results: ReconciliationResult;
+  companyName: string;
   defaultPartyAName: string;
   defaultPartyBName: string;
 }
 
-export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results, defaultPartyAName, defaultPartyBName }) => {
+export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results, companyName, defaultPartyAName, defaultPartyBName }) => {
   const [printType, setPrintType] = useState<'full' | 'standard'>('full');
 
   if (!isOpen) return null;
@@ -41,6 +42,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
       printRoot.render(
         <PrintLayout 
             results={results} 
+            companyName={companyName}
             partyAName={defaultPartyAName} 
             partyBName={defaultPartyBName}
             balances={results.balances}
@@ -74,11 +76,15 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
             <div className="w-80 bg-slate-900/50 border-l border-slate-700 p-6 flex flex-col gap-6 overflow-y-auto">
                  <div className="space-y-4">
                     <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                        <p className="text-xs text-slate-400 mb-1">نام شرکت (شما):</p>
+                        <p className="text-xs text-slate-400 mb-1">تهیه کننده:</p>
+                        <p className="text-sm font-bold text-white">{companyName}</p>
+                    </div>
+                    <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                        <p className="text-xs text-slate-400 mb-1">نام طرف حساب ۱:</p>
                         <p className="text-sm font-bold text-white">{defaultPartyAName}</p>
                     </div>
                     <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                        <p className="text-xs text-slate-400 mb-1">نام طرف حساب:</p>
+                        <p className="text-xs text-slate-400 mb-1">نام طرف حساب ۲:</p>
                         <p className="text-sm font-bold text-white">{defaultPartyBName}</p>
                     </div>
                     <p className="text-[10px] text-slate-500 italic">* نام‌ها از پنل تنظیمات اصلی قابل تغییر هستند.</p>
@@ -142,6 +148,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ isOpen, onClose, results
                  <div className="bg-white shadow-2xl min-h-[29.7cm] w-[21cm] origin-top transform scale-[0.85]">
                      <PrintLayout 
                         results={results} 
+                        companyName={companyName}
                         partyAName={defaultPartyAName} 
                         partyBName={defaultPartyBName}
                         balances={results.balances}

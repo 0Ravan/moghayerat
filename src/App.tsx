@@ -71,23 +71,10 @@ export default function App() {
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
   
-  // Naming State
-  const [definedNames, setDefinedNames] = useState({
-      company: 'شرکت اصلی',
-      party1: 'طرف حساب اول',
-      party2: 'طرف حساب دوم'
-  });
-  
-  // Mapping State (Which file maps to which name)
-  const [fileAMapping, setFileAMapping] = useState<string>('company');
-  const [fileBMapping, setFileBMapping] = useState<string>('party1');
-
-  const getMappedName = (key: string) => {
-      if (key === 'company') return definedNames.company;
-      if (key === 'party1') return definedNames.party1;
-      if (key === 'party2') return definedNames.party2;
-      return key; // Fallback
-  };
+  // Simplified Naming State
+  const [companyName, setCompanyName] = useState('شرکت نمونه');
+  const [partyAName, setPartyAName] = useState('بانک / طرف حساب اول');
+  const [partyBName, setPartyBName] = useState('دفاتر / طرف حساب دوم');
   
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -248,10 +235,9 @@ export default function App() {
                     <div className="animate-in zoom-in-95 duration-500">
                         <ResultsDisplay 
                             results={results} 
-                            fileAName={getMappedName(fileAMapping)}
-                            fileBName={getMappedName(fileBMapping)}
-                            companyName={getMappedName('company')} 
-                            counterpartyName={getMappedName('party1')} // Just passed for completeness, mapping is handled via props above
+                            fileAName={partyAName}
+                            fileBName={partyBName}
+                            companyName={companyName}
                             onAdvancedReconcile={handleAdvancedReconcile}
                             isAdvancedReconciling={isAdvancedReconciling}
                             groupingMode={reconOptions.groupingMode}
@@ -291,39 +277,39 @@ export default function App() {
 
                 <div className={`space-y-6 transition-all duration-500 ${filesLoaded ? 'opacity-100 translate-y-0' : 'opacity-40 grayscale pointer-events-none'}`}>
                     
-                    {/* Company Names Inputs - Enhanced */}
+                    {/* Company Names Inputs - Simplified */}
                     <div className="glass-card p-4 rounded-2xl bg-[#1e293b]/40 border border-slate-700 flex flex-col gap-3">
                         <div className="flex items-center gap-2 pb-2 border-b border-slate-700">
                              <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_10px_cyan]"></div>
                              <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">تعریف طرفین حساب</h3>
                         </div>
-                        <div className="space-y-3">
-                             <div className="grid grid-cols-1 gap-2">
-                                <input type="text" placeholder="نام شرکت اصلی" value={definedNames.company} onChange={(e) => setDefinedNames({...definedNames, company: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
-                                <input type="text" placeholder="نام طرف حساب ۱" value={definedNames.party1} onChange={(e) => setDefinedNames({...definedNames, party1: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
-                                <input type="text" placeholder="نام طرف حساب ۲" value={definedNames.party2} onChange={(e) => setDefinedNames({...definedNames, party2: e.target.value})} className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"/>
+                        <div className="space-y-4">
+                             <div>
+                                <label className="text-[10px] text-slate-400 mb-1 block">نام شرکت (تهیه کننده):</label>
+                                <input 
+                                    type="text" 
+                                    value={companyName} 
+                                    onChange={(e) => setCompanyName(e.target.value)} 
+                                    className="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-cyan-500 focus:bg-slate-700 transition-colors"
+                                />
                              </div>
-                             
-                             <div className="pt-2 border-t border-slate-700/50">
-                                 <p className="text-[10px] text-slate-400 mb-2">انتساب نام به فایل‌ها:</p>
-                                 <div className="flex flex-col gap-2">
-                                     <div className="flex items-center justify-between">
-                                         <span className="text-xs text-slate-300">فایل اول (راست):</span>
-                                         <select value={fileAMapping} onChange={(e) => setFileAMapping(e.target.value)} className="bg-slate-800 border border-slate-600 rounded px-1 py-1 text-xs text-white w-32">
-                                             <option value="company">{definedNames.company}</option>
-                                             <option value="party1">{definedNames.party1}</option>
-                                             <option value="party2">{definedNames.party2}</option>
-                                         </select>
-                                     </div>
-                                     <div className="flex items-center justify-between">
-                                         <span className="text-xs text-slate-300">فایل دوم (چپ):</span>
-                                         <select value={fileBMapping} onChange={(e) => setFileBMapping(e.target.value)} className="bg-slate-800 border border-slate-600 rounded px-1 py-1 text-xs text-white w-32">
-                                             <option value="company">{definedNames.company}</option>
-                                             <option value="party1">{definedNames.party1}</option>
-                                             <option value="party2">{definedNames.party2}</option>
-                                         </select>
-                                     </div>
-                                 </div>
+                             <div>
+                                <label className="text-[10px] text-slate-400 mb-1 block">عنوان فایل اول (راست):</label>
+                                <input 
+                                    type="text" 
+                                    value={partyAName} 
+                                    onChange={(e) => setPartyAName(e.target.value)} 
+                                    className="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-cyan-500 focus:bg-slate-700 transition-colors"
+                                />
+                             </div>
+                             <div>
+                                <label className="text-[10px] text-slate-400 mb-1 block">عنوان فایل دوم (چپ):</label>
+                                <input 
+                                    type="text" 
+                                    value={partyBName} 
+                                    onChange={(e) => setPartyBName(e.target.value)} 
+                                    className="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-cyan-500 focus:bg-slate-700 transition-colors"
+                                />
                              </div>
                         </div>
                     </div>
@@ -333,8 +319,8 @@ export default function App() {
                         <BalanceInput 
                             balances={balances}
                             onBalanceChange={setBalances}
-                            fileAName={getMappedName(fileAMapping)}
-                            fileBName={getMappedName(fileBMapping)}
+                            fileAName={partyAName}
+                            fileBName={partyBName}
                         />
                     </div>
 

@@ -19,7 +19,7 @@ interface ResultsDisplayProps {
   fileAName: string;
   fileBName: string;
   companyName: string;
-  counterpartyName: string;
+  counterpartyName?: string; // Kept for interface compat, essentially unused or same as fileAName/fileBName
   onAdvancedReconcile: () => void;
   isAdvancedReconciling: boolean;
   groupingMode?: 'monthly' | 'daily';
@@ -32,7 +32,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     fileAName, 
     fileBName, 
     companyName,
-    counterpartyName,
     onAdvancedReconcile, 
     isAdvancedReconciling, 
     groupingMode = 'monthly',
@@ -110,17 +109,14 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] }; 
 
-    // Helper to enforce RTL
     const setRTL = (ws: any) => {
         if (!ws['!views']) ws['!views'] = [];
         ws['!views'].push({ rightToLeft: true });
         return ws;
     };
 
-    // Helper to generate sheet data
     const generateSheetData = (data: Transaction[], sheetName: string, isDailyMode: boolean) => {
         if (isDailyMode) {
-            // Group by Date
             const groups: Record<string, Transaction[]> = {};
             const dateKeys: string[] = [];
             data.forEach(t => {
@@ -131,7 +127,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             dateKeys.sort();
 
             const aoa: any[][] = [];
-            
             dateKeys.forEach(date => {
                 const group = groups[date];
                 const totalDebit = group.reduce((acc, t) => acc + t.debit, 0);
@@ -149,8 +144,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         t.credit
                     ]);
                 });
-
-                // Subtotal Row
                 aoa.push(['جمع روز', '', '', totalDebit, totalCredit]);
                 aoa.push([]); // Spacer
             });
@@ -160,7 +153,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             XLSX.utils.book_append_sheet(wb, ws, sheetName);
 
         } else {
-            // Standard List Mode
             const wsData = data.map(t => ({
                 'ردیف': t.row,
                 'ردگیری': t.tracking || '',
@@ -175,7 +167,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         }
     };
 
-    // 1. Matched Mirror Sheet (Side by Side)
     const generateMirrorSheet = (matches: any[], sheetName: string) => {
         const aoa: any[][] = [];
         aoa.push([fileAName, '', '', '', '', '', '|', fileBName, '', '', '', '']);
@@ -205,7 +196,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         XLSX.utils.book_append_sheet(wb, ws, sheetName);
     };
 
-    // 2. Unmatched Mirror Sheet (Outstanding)
     const generateUnmatchedMirrorSheet = (unA: Transaction[], unB: Transaction[], sheetName: string) => {
         const aoa: any[][] = [];
         aoa.push([`اقلام باز ${fileAName}`, '', '', '', '', '', '|', `اقلام باز ${fileBName}`, '', '', '', '']);
@@ -226,7 +216,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             ]);
         }
         
-        // Totals
         const totalADebit = unA.reduce((sum, t) => sum + t.debit, 0);
         const totalACredit = unA.reduce((sum, t) => sum + t.credit, 0);
         const totalBDebit = unB.reduce((sum, t) => sum + t.debit, 0);
@@ -243,7 +232,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         XLSX.utils.book_append_sheet(wb, ws, sheetName);
     }
 
-    // Generate Sheets
     generateMirrorSheet(results.matched, "M-Mirror (منطبق)");
     generateUnmatchedMirrorSheet(results.unmatchedA, results.unmatchedB, "U-Mirror (مغایرت)");
     generateSheetData(results.unmatchedA, `مغایرت ${fileAName.substring(0, 10)}`, localGroupingMode === 'daily');
@@ -254,10 +242,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   return (
     <>
-      {/* Background set to Navy Blue */}
       <div className="bg-[#0f172a] rounded-lg p-1 sm:p-2 border border-slate-700 shadow-2xl">
         <div className="flex flex-wrap border-b border-slate-700 mb-4 justify-between items-center gap-2">
-            {/* Tabs */}
             <div className="flex overflow-x-auto custom-scrollbar pb-1">
                 <button className={getTabClass('unmatchedA')} onClick={() => setActiveTab('unmatchedA')}>
                 مغایرت {fileAName} ({results.unmatchedA.length})
@@ -279,9 +265,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </button>
             </div>
             
-            {/* Action Buttons */}
             <div className="p-2 flex gap-2 items-center flex-wrap">
-                {/* Grouping Toggle */}
                 <div className="flex items-center bg-[#1e293b] rounded-lg p-1 mr-2 border border-slate-700">
                     <button 
                         onClick={() => setLocalGroupingMode('monthly')}
@@ -320,7 +304,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             </div>
         </div>
         
-        {/* Monthly Filter Bar */}
         {availableMonths.length > 0 && (
             <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#1e293b] rounded-lg border border-slate-700">
                 <span className="text-xs text-slate-300 font-bold ml-2">فیلتر ماه:</span>
@@ -403,6 +386,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             isOpen={isPrintModalOpen}
             onClose={() => setIsPrintModalOpen(false)}
             results={results}
+            companyName={companyName}
             defaultPartyAName={fileAName}
             defaultPartyBName={fileBName}
         />
