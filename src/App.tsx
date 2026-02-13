@@ -1,6 +1,6 @@
 
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { SignedIn, SignedOut, SignIn, UserButton } from "@clerk/clerk-react";
+import { SignedIn, SignedOut, UserButton, useSignIn } from "@clerk/clerk-react";
 import { FileUpload } from './components/FileUpload';
 import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
@@ -64,6 +64,7 @@ const Particles = () => {
 }
 
 export default function App() {
+  // --- Main App Logic State ---
   const [fileA, setFileA] = useState<{ name: string; data: Transaction[] } | null>(null);
   const [fileB, setFileB] = useState<{ name: string; data: Transaction[] } | null>(null);
   const [results, setResults] = useState<ReconciliationResult | null>(null);
@@ -81,6 +82,43 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
+  // --- Custom Login State ---
+  const { isLoaded, signIn, setActive } = useSignIn();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // --- Login Handler ---
+  const handleCustomLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoaded) return;
+    
+    setIsLoggingIn(true);
+    setLoginError("");
+
+    try {
+      const result = await signIn.create({
+        identifier: email,
+        password,
+      });
+
+      if (result.status === "complete") {
+        await setActive({ session: result.createdSessionId });
+      } else {
+        setLoginError("وضعیت حساب کاربری نیاز به بررسی دارد.");
+        console.error("Login incomplete. Status:", result.status);
+      }
+    } catch (err: any) {
+      console.error("Login error:", err);
+      const msg = err.errors?.[0]?.longMessage || err.errors?.[0]?.message || "نام کاربری یا رمز عبور اشتباه است.";
+      setLoginError(msg);
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  // --- App Logic ---
   const calculateBalance = (data: Transaction[]) => {
       let totalDebit = 0;
       let totalCredit = 0;
@@ -185,24 +223,49 @@ export default function App() {
             </p>
           </div>
 
-          {/* فرم ورود Clerk کاملاً سازگار با ساختار استاندارد */}
-          <SignIn 
-            appearance={{
-              elements: {
-                rootBox: "w-full max-w-md flex justify-center",
-                card: "bg-[#251A1A] border border-gray-800 shadow-2xl rounded-2xl p-8 w-full",
-                headerTitle: "text-white text-2xl font-bold text-center mb-2",
-                headerSubtitle: "text-gray-400 text-center mb-6",
-                formFieldRow: "mb-4",
-                formFieldLabel: "text-gray-300 text-sm font-medium mb-1 dir-rtl text-right block",
-                formFieldInput: "w-full bg-[#190F0F] border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 transition-colors text-left",
-                formButtonPrimary: "w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg mt-4 transition-colors",
-                socialButtonsRoot: "hidden",
-                dividerRow: "hidden",
-                footerAction: "hidden"
-              }
-            }}
-          />
+          {/* فرم ورود اختصاصی تک‌مرحله‌ای */}
+          <div className="w-full max-w-md bg-[#251A1A] border border-gray-800 shadow-2xl rounded-2xl p-8">
+            <h2 className="text-white text-2xl font-bold text-center mb-6">ورود به حساب کاربری</h2>
+            
+            <form onSubmit={handleCustomLogin} className="space-y-4">
+               <div>
+                  <label className="text-gray-300 text-sm font-medium mb-1 dir-rtl text-right block">ایمیل یا نام کاربری</label>
+                  <input 
+                    type="text" 
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-[#190F0F] border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 transition-colors text-left"
+                    dir="ltr"
+                    autoFocus
+                  />
+               </div>
+               
+               <div>
+                  <label className="text-gray-300 text-sm font-medium mb-1 dir-rtl text-right block">رمز عبور</label>
+                  <input 
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-[#190F0F] border border-gray-700 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 transition-colors text-left"
+                    dir="ltr"
+                  />
+               </div>
+
+               {loginError && (
+                 <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-right dir-rtl">
+                   <p className="text-red-400 text-xs font-bold">{loginError}</p>
+                 </div>
+               )}
+
+               <button 
+                 type="submit"
+                 disabled={isLoggingIn}
+                 className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg mt-4 transition-colors flex justify-center items-center"
+               >
+                 {isLoggingIn ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : 'ورود'}
+               </button>
+            </form>
+          </div>
           
           <Signature />
         </div>

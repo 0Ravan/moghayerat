@@ -25,10 +25,11 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Strict Content Fit (General):** Most columns (Date, Amount, Row) are set to `whitespace-nowrap` with no fixed width to auto-fit content.
-  - **Fixed Description Column:** The 'Description' column is strictly set to `300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
+  - **Dynamic Column Widths (Auto-Fit):** Columns (Date, Amount, Row, Tracking) are set to `whitespace-nowrap` within a `table-auto` layout to perfectly fit their content without extra spacing.
+  - **Fluid Description Column:** The 'Description' column header is set to `w-full` to occupy all remaining table space, while the cell content retains truncation rules.
+  - **Fixed Description Column (Cell):** The 'Description' data cell is strictly set to `300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
   - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
-  - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability.
+  - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability (except Description which is right-aligned).
   - **Filtering:** Per-column text/numeric filters.
   - **Grouping Modes:** Toggle between 'Monthly' and 'Daily' views for unmatched items.
   - **Month Filter:** Ability to filter results by specific Persian months.
@@ -58,9 +59,11 @@ This file serves as the single source of truth for the application's capabilitie
 ## 6. Security & Authentication
 - **Clerk Authentication:** 
   - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
-  - **Rebuilt Login UI:** Custom layout with a dedicated notice box (Yellow/Warning style) and strictly styled Clerk `SignIn` component to match the dark theme (`#190F0F`).
+  - **Custom Single-Step Login:** Replaced default Clerk `SignIn` with a custom form using `useSignIn` hook.
+    - Single-page email/password entry.
+    - Custom dark theme styling (`#251A1A` card, `#190F0F` inputs).
+    - No sign-up or social login buttons.
   - **Notice Box:** Explicit warning regarding access restrictions and contact info for credentials.
-  - **Hidden Socials/SignUp:** Social login buttons and sign-up links are explicitly hidden via Clerk `appearance` props.
   - **User Profile:** `UserButton` integrated into the header for session management.
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 

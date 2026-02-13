@@ -2,6 +2,16 @@
 # Change Log
 تمامی تغییرات پروژه در این فایل ثبت می‌شود تا از نگهداری امکانات قبلی و مسیر توسعه اطمینان حاصل شود.
 
+## [2024-05-28] - feat: implemented custom Clerk UI, particles background, and dynamic table widths
+- **Custom Login Form**: Replaced generic Clerk `<SignIn />` with a fully custom, single-step form using `useSignIn` hook.
+  - Matches the dark theme (`#251A1A` card, `#190F0F` inputs).
+  - Removed all social login and sign-up buttons.
+  - Added a yellow warning notice box.
+- **Dynamic Table Widths**: Refactored `TransactionTable.tsx` to use `table-auto` instead of `table-fixed`.
+  - Columns (Date, Amount, Row, Tracking) now use `whitespace-nowrap` to auto-fit content.
+  - Description column header set to `w-full` to take remaining space, while data cells remain fixed at `300px` with truncation.
+- **Visual Enhancements**: Added animated particles background to the main app dashboard.
+
 ## [2024-05-28] - حذف تعرفه اشتراک (Removed Plan Request)
 - **پاکسازی صفحه ورود**: دکمه و مودال درخواست اشتراک از صفحه ورود حذف شد تا تمرکز بر ورود کاربران باشد.
 - **ورود استاندارد**: استفاده از فرم استاندارد Clerk (ابتدا ایمیل/نام کاربری) بدون نمایش کادر رمز عبور در مرحله اول.
