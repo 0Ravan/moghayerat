@@ -44,6 +44,11 @@ This file serves as the single source of truth for the application's capabilitie
   - Mirror View (Side-by-side unmatched).
   - Support for Daily/Monthly grouping in export.
 - **Printable Reports (`PrintModal` & `PrintLayout`):**
+  - **Fixed data fields alignment and table layout in Print view:**
+    - Uses `table-fixed` for precise column control.
+    - Specific widths: Row (`w-8`), Tracking (`w-20`), Date (`w-16`), Debit/Credit (`w-20`).
+    - Description column set to `w-auto` with `break-words` to handle long text.
+    - Optimized font size (`text-[10px]`) and `break-inside-avoid` for rows.
   - **Full Report:** Detailed list of open items side-by-side.
   - **Standard Reconciliation Statement:** Financial summary starting from book balances, adding/deducting open items to reach adjusted balances.
   - **Customization:** User can define Company Name and Party Names for the report.

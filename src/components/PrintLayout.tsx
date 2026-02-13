@@ -43,45 +43,46 @@ const calculateTotals = (transactions: Transaction[]): Totals => {
 
 const UnmatchedTable: React.FC<{ transactions: Transaction[]; partyName: string, totals: Totals, showTracking: boolean }> = ({ transactions, partyName, totals, showTracking }) => {
   return (
-    <div className="flex-1 min-w-0 border border-gray-400 overflow-hidden" style={{ width: '50%' }}>
-      <h3 className="text-center font-bold text-lg py-2 bg-gray-200 border-b border-gray-400">{partyName}</h3>
-      <table className="w-full text-sm border-collapse table-fixed">
-        <colgroup>
-           {showTracking && <col style={{width: '15%'}} />}
-           <col style={{width: '15%'}} />
-           <col style={{width: '30%'}} />
-           <col style={{width: '20%'}} />
-           <col style={{width: '20%'}} />
-        </colgroup>
+    <div className="flex-1 min-w-0 border border-gray-400 overflow-hidden break-inside-avoid">
+      <h3 className="text-center font-bold text-sm py-1 bg-gray-200 border-b border-gray-400">{partyName}</h3>
+      <table className="w-full text-[10px] border-collapse table-fixed">
         <thead>
           <tr className="bg-gray-100 border-b border-gray-300">
-            {showTracking && <th className="p-1 font-semibold text-center border-l border-gray-300">ردگیری</th>}
-            <th className="p-1 font-semibold text-center border-l border-gray-300">تاریخ</th>
-            <th className="p-1 font-semibold text-right border-l border-gray-300">شرح</th>
-            <th className="p-1 font-semibold text-left border-l border-gray-300">بدهکار</th>
-            <th className="p-1 font-semibold text-left">بستانکار</th>
+            {/* Row Column */}
+            <th className="w-8 p-1 font-semibold text-center border-l border-gray-300">ردیف</th>
+            {/* Tracking Column */}
+            {showTracking && <th className="w-20 p-1 font-semibold text-center border-l border-gray-300">ردگیری</th>}
+            {/* Date Column */}
+            <th className="w-16 p-1 font-semibold text-center border-l border-gray-300">تاریخ</th>
+            {/* Description Column (Auto width) */}
+            <th className="w-auto p-1 font-semibold text-right border-l border-gray-300">شرح</th>
+            {/* Debit Column */}
+            <th className="w-20 p-1 font-semibold text-left border-l border-gray-300">بدهکار</th>
+            {/* Credit Column */}
+            <th className="w-20 p-1 font-semibold text-left">بستانکار</th>
           </tr>
         </thead>
         <tbody>
           {transactions.length > 0 ? transactions.map((t, index) => (
-            <tr key={t.id} className={`border-b border-gray-200 last:border-0 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
-              {showTracking && <td className="p-1 text-center border-l border-gray-200 text-xs truncate">{t.tracking || ''}</td>}
-              <td className="p-1 text-center border-l border-gray-200 text-xs whitespace-nowrap">{formatDateForPrint(t.date)}</td>
-              <td className="p-1 text-right border-l border-gray-200 text-xs truncate">{t.description}</td>
-              <td className="p-1 text-left font-mono border-l border-gray-200 text-xs">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
-              <td className="p-1 text-left font-mono text-xs">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
+            <tr key={t.id} className={`border-b border-gray-200 last:border-0 break-inside-avoid ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+              <td className="p-1 text-center border-l border-gray-200 truncate">{t.row}</td>
+              {showTracking && <td className="p-1 text-center border-l border-gray-200 truncate">{t.tracking || ''}</td>}
+              <td className="p-1 text-center border-l border-gray-200 whitespace-nowrap">{formatDateForPrint(t.date)}</td>
+              <td className="p-1 text-right border-l border-gray-200 break-words whitespace-normal leading-tight">{t.description}</td>
+              <td className="p-1 text-left font-mono border-l border-gray-200">{t.debit > 0 ? currencyFormatter.format(t.debit) : ''}</td>
+              <td className="p-1 text-left font-mono">{t.credit > 0 ? currencyFormatter.format(t.credit) : ''}</td>
             </tr>
           )) : (
             <tr>
-                <td colSpan={showTracking ? 5 : 4} className="text-center p-4 text-gray-500">موردی یافت نشد.</td>
+                <td colSpan={showTracking ? 6 : 5} className="text-center p-2 text-gray-500">موردی یافت نشد.</td>
             </tr>
           )}
         </tbody>
         <tfoot>
-            <tr className="bg-gray-200 font-bold border-t border-gray-400 text-xs">
-                <td colSpan={showTracking ? 3 : 2} className="p-2 text-center border-l border-gray-400">جمع اقلام باز</td>
-                <td className="p-2 text-left font-mono border-l border-gray-400">{currencyFormatter.format(totals.debit)}</td>
-                <td className="p-2 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
+            <tr className="bg-gray-200 font-bold border-t border-gray-400">
+                <td colSpan={showTracking ? 4 : 3} className="p-1 text-center border-l border-gray-400">جمع اقلام باز</td>
+                <td className="p-1 text-left font-mono border-l border-gray-400">{currencyFormatter.format(totals.debit)}</td>
+                <td className="p-1 text-left font-mono">{currencyFormatter.format(totals.credit)}</td>
             </tr>
         </tfoot>
       </table>
@@ -255,7 +256,7 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, companyName, 
   const hasBalances = balances && balances.balanceA && balances.balanceB;
 
   return (
-    <div id="print-area" className="p-6 bg-white text-black w-full" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
+    <div id="print-area" className="p-6 bg-white text-black w-full min-h-screen" dir="rtl" style={{ fontFamily: 'Vazirmatn, sans-serif' }}>
       <div className="w-full mx-auto border-2 border-gray-500 p-6">
         <header className="text-center mb-8 pb-4 border-b-2 border-gray-400">
           <h1 className="text-3xl font-bold">صورت مغایرت استاندارد</h1>
@@ -272,7 +273,7 @@ export const PrintLayout: React.FC<PrintLayoutProps> = ({ results, companyName, 
             {printType === 'full' && (
                 <div className="mb-8">
                     <h2 className="text-xl font-bold text-center mb-4">اقلام باز (مغایرت)</h2>
-                    <div className="flex gap-4 w-full">
+                    <div className="flex gap-4 w-full items-start">
                         <UnmatchedTable transactions={results.unmatchedA} partyName={partyAName} totals={totalsA} showTracking={hasTrackingData} />
                         <UnmatchedTable transactions={results.unmatchedB} partyName={partyBName} totals={totalsB} showTracking={hasTrackingData} />
                     </div>
