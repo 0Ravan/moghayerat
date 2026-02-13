@@ -1,7 +1,7 @@
 
 /*
   Robust Jalali/Gregorian Date Converter
-  Based on the standard Jalaali algorithm.
+  Based on the standard Jalaali algorithm (Breaks method).
 */
 
 const breaks =  [ -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210

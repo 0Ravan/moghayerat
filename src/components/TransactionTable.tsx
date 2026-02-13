@@ -2,7 +2,6 @@
 import React, { useState, useMemo } from 'react';
 import type { Transaction, Match } from '../types';
 import { Spinner } from './Spinner';
-import { WandIcon } from './Icons';
 import { convertGregorianToJalali } from '../utils/dateConverter';
 
 interface TransactionTableProps {
@@ -38,11 +37,10 @@ const TransactionRow: React.FC<{ transaction: Transaction, className?: string, s
     <tr className={className}>
         <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{transaction.row}</td>
         {showTracking && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{transaction.tracking || ''}</td>}
-        <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 whitespace-nowrap text-center" dir="ltr">{formatDate(transaction.date)}</td>
+        <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 whitespace-nowrap text-center font-bold" dir="ltr">{formatDate(transaction.date)}</td>
         <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[200px]" title={transaction.description}>{transaction.description}</td>
-        <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-        <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-        <td className="hidden"></td> {/* Alignment fixer if needed */}
+        <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+        <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
     </tr>
 );
 
@@ -61,7 +59,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
-  const [loadingAi, setLoadingAi] = useState<string | null>(null);
 
   const hasTrackingData = useMemo(() => {
     if (isUnmatched || isMirrorView) {
@@ -162,16 +159,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         <tr className={`hover:bg-slate-700 transition-colors ${rowClass}`}>
           <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{transaction.row}</td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{transaction.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center" dir="ltr">{formatDate(transaction.date)}</td>
+          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center font-bold" dir="ltr">{formatDate(transaction.date)}</td>
           <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50">{transaction.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
-          {isUnmatched && !isMirrorView && (
-              <td className="p-3 text-center border-b border-slate-700/50">
-                {/* AI Button placeholder */}
-                <WandIcon className="w-4 h-4 text-slate-600 mx-auto" />
-              </td>
-          )}
+          <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{transaction.debit > 0 ? currencyFormatter.format(transaction.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{transaction.credit > 0 ? currencyFormatter.format(transaction.credit) : '-'}</td>
         </tr>
       </React.Fragment>
     );
@@ -187,18 +178,18 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           {/* Side A */}
           <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{match.a.row}</td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{match.a.tracking || ''}</td>}
-          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap" dir="ltr">{formatDate(match.a.date)}</td>
+          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap font-bold" dir="ltr">{formatDate(match.a.date)}</td>
           <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={match.a.description}>{match.a.description}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
+          <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{match.a.debit > 0 ? currencyFormatter.format(match.a.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{match.a.credit > 0 ? currencyFormatter.format(match.a.credit) : '-'}</td>
           
           <td className="w-px bg-cyan-500/50"></td>
           
           {/* Side B (Mirrored) */}
-          <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
-          <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
+          <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{match.b.credit > 0 ? currencyFormatter.format(match.b.credit) : '-'}</td>
+          <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{match.b.debit > 0 ? currencyFormatter.format(match.b.debit) : '-'}</td>
           <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[150px]" title={match.b.description}>{match.b.description}</td>
-          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap" dir="ltr">{formatDate(match.b.date)}</td>
+          <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap font-bold" dir="ltr">{formatDate(match.b.date)}</td>
           {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{match.b.tracking || ''}</td>}
           <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{match.b.row}</td>
         </tr>
@@ -275,14 +266,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           return (
               <React.Fragment key={date}>
                   <tr className="bg-slate-700 border-b border-slate-600 shadow-md">
-                      <td colSpan={unmatchedColSpan + (isUnmatched && !isMirrorView ? 1 : 0)} className="p-2 text-xs font-bold text-slate-200 text-center tracking-widest">{date}</td>
+                      <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-slate-200 text-center tracking-widest">{date}</td>
                   </tr>
                   {group.map((t, idx) => renderUnmatchedRow(t, idx))}
                   <tr className="bg-slate-800 border-t border-slate-700 font-bold text-xs">
                       <td colSpan={hasTrackingData ? 4 : 3} className="p-2 text-slate-400 text-left pl-4">جمع روز {date}:</td>
-                      <td className="p-2 font-mono text-amber-400 bg-amber-900/10">{currencyFormatter.format(totalDebit)}</td>
-                      <td className="p-2 font-mono text-sky-400 bg-sky-900/10">{currencyFormatter.format(totalCredit)}</td>
-                      {isUnmatched && !isMirrorView && <td></td>}
+                      <td className="p-2 font-mono font-bold text-amber-400 bg-amber-900/10">{currencyFormatter.format(totalDebit)}</td>
+                      <td className="p-2 font-mono font-bold text-sky-400 bg-sky-900/10">{currencyFormatter.format(totalCredit)}</td>
                   </tr>
               </React.Fragment>
           );
@@ -300,17 +290,17 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               <tr key={i} className={rowClass}>
                   <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{tA ? tA.row : ''}</td>
                   {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{tA ? tA.tracking : ''}</td>}
-                  <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap" dir="ltr">{tA ? formatDate(tA.date) : ''}</td>
+                  <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap font-bold" dir="ltr">{tA ? formatDate(tA.date) : ''}</td>
                   <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[200px]" title={tA?.description}>{tA ? tA.description : ''}</td>
-                  <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
-                  <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
+                  <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
+                  <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
                   
                   <td className="w-px bg-cyan-500/50"></td>
                   
-                  <td className="p-3 text-sm font-mono text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
-                  <td className="p-3 text-sm font-mono text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
+                  <td className="p-3 text-sm font-mono font-bold text-sky-400 border-b border-slate-700/50 text-left bg-sky-500/5">{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
+                  <td className="p-3 text-sm font-mono font-bold text-amber-400 border-b border-slate-700/50 text-left bg-amber-500/5">{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
                   <td className="p-3 text-sm text-slate-200 border-b border-slate-700/50 truncate max-w-[200px]" title={tB?.description}>{tB ? tB.description : ''}</td>
-                  <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap" dir="ltr">{tB ? formatDate(tB.date) : ''}</td>
+                  <td className="p-3 text-sm text-slate-300 border-b border-slate-700/50 text-center whitespace-nowrap font-bold" dir="ltr">{tB ? formatDate(tB.date) : ''}</td>
                   {hasTrackingData && <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{tB ? tB.tracking : ''}</td>}
                   <td className="p-3 text-sm text-slate-400 border-b border-slate-700/50 text-center">{tB ? tB.row : ''}</td>
               </tr>
@@ -348,18 +338,18 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                      <>
                         <th className="p-2 bg-slate-900"></th> {/* Row */}
                         {hasTrackingData && <th className="p-2 bg-slate-900"></th>}
-                        <th className="p-2 bg-slate-900 text-xs text-slate-400 font-normal text-left pl-2">جمع کل:</th> {/* Date Col used for label */}
+                        <th className="p-2 bg-slate-900 text-xs text-slate-400 font-normal text-left pl-2">جمع کل:</th> {/* Date Col */}
                         <th className="p-2 bg-slate-900"></th> {/* Desc */}
-                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aDeb : totalsUnmatchedA.deb)}</th>
-                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aCred : totalsUnmatchedA.cred)}</th>
+                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aDeb : totalsUnmatchedA.deb)}</th>
+                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMatchedOrMirror ? totalsMatched.aCred : totalsUnmatchedA.cred)}</th>
                         
                         <th className="w-px bg-cyan-500/50"></th>
                         
                         {/* Mirror Side B Totals */}
-                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}</th>
-                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMirrorView ? totalsUnmatchedB.deb : totalsMatched.bDeb)}</th>
+                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMirrorView ? totalsUnmatchedB.cred : totalsMatched.bCred)}</th>
+                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(isMirrorView ? totalsUnmatchedB.deb : totalsMatched.bDeb)}</th>
                         <th className="p-2 bg-slate-900"></th> {/* Desc */}
-                        <th className="p-2 bg-slate-900 text-xs text-slate-400 font-normal text-right pr-2">جمع کل:</th> {/* Date Col used for label */}
+                        <th className="p-2 bg-slate-900 text-xs text-slate-400 font-normal text-right pr-2">جمع کل:</th> {/* Date Col */}
                         {hasTrackingData && <th className="p-2 bg-slate-900"></th>}
                         <th className="p-2 bg-slate-900"></th> {/* Row */}
                      </>
@@ -369,9 +359,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                         {hasTrackingData && <th className="p-2 bg-slate-900"></th>}
                         <th className="p-2 bg-slate-900"></th>
                         <th className="p-2 bg-slate-900 text-xs text-slate-400 text-left pl-4">جمع کل ستون‌ها:</th>
-                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(totalsUnmatchedA.deb)}</th>
-                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(totalsUnmatchedA.cred)}</th>
-                        {!isMirrorView && isUnmatched && <th className="p-2 bg-slate-900"></th>}
+                        <th className="p-2 bg-amber-900/20 text-amber-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(totalsUnmatchedA.deb)}</th>
+                        <th className="p-2 bg-sky-900/20 text-sky-400 font-mono font-bold text-sm text-left border-x border-slate-700/50">{currencyFormatter.format(totalsUnmatchedA.cred)}</th>
                      </>
                  )}
               </tr>
@@ -385,7 +374,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                 <th className="p-3 text-xs font-bold w-32 text-amber-400 bg-slate-800 text-left">بدهکار</th>
                 <th className="p-3 text-xs font-bold w-32 text-sky-400 bg-slate-800 text-left">بستانکار</th>
                 
-                {isMatchedOrMirror ? (
+                {isMatchedOrMirror && (
                     <>
                         <th className="w-px bg-cyan-500/50 bg-slate-800"></th>
                         <th className="p-3 text-xs font-bold w-32 text-sky-400 bg-slate-800 text-left">بستانکار</th>
@@ -395,8 +384,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                         {hasTrackingData && <th className="p-3 text-xs font-bold w-24 text-slate-400 bg-slate-800 text-center">ردگیری</th>}
                         <th className="p-3 text-xs font-bold w-12 text-slate-400 bg-slate-800 text-center">ردیف</th>
                     </>
-                ) : (
-                    isUnmatched && <th className="p-3 text-xs font-bold w-12 text-slate-400 bg-slate-800 text-center">AI</th>
                 )}
               </tr>
 
@@ -409,7 +396,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                  <th className="p-1">{renderFilterInput('deb', 'مبلغ')}</th>
                  <th className="p-1">{renderFilterInput('cred', 'مبلغ')}</th>
 
-                 {isMatchedOrMirror ? (
+                 {isMatchedOrMirror && (
                      <>
                         <th className="w-px bg-cyan-500/50"></th>
                         <th className="p-1">{renderFilterInput('b_cred', 'مبلغ')}</th>
@@ -419,8 +406,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                         {hasTrackingData && <th className="p-1">{renderFilterInput('b_track', 'فیلتر')}</th>}
                         <th className="p-1"></th>
                      </>
-                 ) : (
-                    isUnmatched && <th className="p-1"></th>
                  )}
               </tr>
             </thead>
