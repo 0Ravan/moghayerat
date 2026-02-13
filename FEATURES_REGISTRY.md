@@ -57,7 +57,8 @@ This file serves as the single source of truth for the application's capabilitie
 ## 6. Security & Authentication
 - **Clerk Authentication:** 
   - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
-  - **No Sign-Up:** Sign-up options are hidden and disabled to ensure private access only.
+  - **Custom UI:** Dark theme (#190F0F) login screen with custom welcome text.
+  - **Hidden Socials/SignUp:** Social login buttons (Google) and sign-up links are explicitly hidden via Clerk `appearance` props to ensure private access only.
   - **User Profile:** `UserButton` integrated into the header for session management.
 
 ---

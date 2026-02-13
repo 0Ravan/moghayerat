@@ -172,32 +172,47 @@ export default function App() {
   return (
     <>
       <SignedOut>
-        <div className="min-h-screen bg-[#0f172a] flex items-center justify-center p-4 relative overflow-hidden">
-          <div className="absolute inset-0 z-0 bg-radial-gradient from-[#1e293b] via-[#0f172a] to-black opacity-80"></div>
+        <div className="min-h-screen bg-[#190F0F] flex items-center justify-center p-4 relative overflow-hidden font-[Vazirmatn]">
+          {/* Custom Dark Background with Particles */}
+          <div className="absolute inset-0 z-0 bg-radial-gradient from-[#2d1b1b] via-[#190F0F] to-black opacity-80"></div>
           <Particles />
-          <div className="relative z-10 w-full max-w-md">
-             <div className="flex flex-col items-center mb-8">
-                <LogoIcon className="w-16 h-16 text-cyan-400 mb-4" />
-                <h1 className="text-3xl font-bold text-slate-200">ورود به سیستم</h1>
-                <p className="text-slate-400 mt-2">سامانه مغایرت‌گیری پیشرفته</p>
+          
+          <div className="relative z-10 w-full max-w-md flex flex-col items-center">
+             {/* Header Section */}
+             <div className="mb-8 text-center animate-in slide-in-from-top-4 duration-700">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/10 to-blue-600/10 border border-cyan-500/20 mb-6 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
+                    <LogoIcon className="w-8 h-8 text-cyan-400" />
+                </div>
+                <h1 className="text-2xl md:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-cyan-100 to-slate-100 tracking-tight mb-2 drop-shadow-lg">
+                   سامانه هوشمند مغایرت‌گیری روان
+                </h1>
+                <p className="text-slate-500 text-sm font-medium tracking-widest uppercase opacity-80">
+                   نسخه جامع سازمانی
+                </p>
              </div>
-             <div className="flex justify-center">
+
+             {/* Clerk Login Component with Custom Appearance */}
+             <div className="w-full animate-in zoom-in-95 duration-500 delay-100">
                 <SignIn 
                   appearance={{
                     elements: {
-                      rootBox: "w-full",
-                      card: "bg-[#1e293b] border border-slate-700 shadow-2xl rounded-2xl w-full",
-                      headerTitle: "text-slate-200",
-                      headerSubtitle: "text-slate-400",
-                      socialButtonsBlockButton: "bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700",
-                      formFieldLabel: "text-slate-300",
-                      formFieldInput: "bg-slate-800 border-slate-600 text-slate-200 focus:border-cyan-500",
-                      footerAction: "hidden", // Completely hide Sign Up option
-                      footer: "hidden", // Extra measure to hide footer
-                      formButtonPrimary: "bg-cyan-600 hover:bg-cyan-700 text-white"
+                      socialButtonsRoot: "hidden",
+                      dividerRow: "hidden",
+                      footerAction: "hidden",
+                      card: "bg-gray-900 shadow-2xl border border-gray-800 rounded-xl",
+                      headerTitle: "text-white text-xl",
+                      headerSubtitle: "text-gray-400",
+                      formFieldLabel: "text-gray-300",
+                      formFieldInput: "bg-gray-800 border-gray-700 text-white",
+                      formButtonPrimary: "bg-blue-600 hover:bg-blue-700 text-white",
+                      footer: "hidden" // Extra measure to hide footer if needed
                     }
                   }}
                 />
+             </div>
+             
+             <div className="mt-8 text-center opacity-40 hover:opacity-100 transition-opacity duration-300">
+                <p className="text-[10px] text-slate-500 font-mono">Protected by Clerk Security</p>
              </div>
           </div>
         </div>
