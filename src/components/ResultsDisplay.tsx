@@ -19,7 +19,7 @@ interface ResultsDisplayProps {
   fileAName: string;
   fileBName: string;
   companyName: string;
-  counterpartyName?: string; // Kept for interface compat, essentially unused or same as fileAName/fileBName
+  counterpartyName?: string; 
   onAdvancedReconcile: () => void;
   isAdvancedReconciling: boolean;
   groupingMode?: 'monthly' | 'daily';
@@ -57,7 +57,29 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       setSelectedRowIds(new Set()); // Clear selection on tab change
   }, [activeTab]);
 
-  // Calculate available months based on BOTH files to ensure filter bar stability
+  // --- REFINED DATA SOURCES ---
+  // Instead of using raw allRowsA/B props (which might be stale regarding isExcluded),
+  // we reconstruct the full lists from the current 'results' state.
+  // This ensures the monthly filters react immediately to exclusion toggles.
+  const effectiveAllA = useMemo(() => {
+      const list = [...results.unmatchedA];
+      results.matched.forEach(m => {
+          if (m.type === 'one-to-one') list.push(m.a);
+          else list.push(...m.a);
+      });
+      return list;
+  }, [results]);
+
+  const effectiveAllB = useMemo(() => {
+      const list = [...results.unmatchedB];
+      results.matched.forEach(m => {
+          if (m.type === 'one-to-one') list.push(m.b);
+          else list.push(...m.b);
+      });
+      return list;
+  }, [results]);
+
+  // Calculate available months based on EFFECTIVE data
   const availableMonths = useMemo(() => {
     const months = new Set<number>();
     const scan = (list: Transaction[]) => {
@@ -67,37 +89,40 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             }
         });
     };
-    scan(allRowsA);
-    scan(allRowsB);
+    scan(effectiveAllA);
+    scan(effectiveAllB);
     return Array.from(months).sort((a, b) => a - b);
-  }, [allRowsA, allRowsB]); // Depend on source data, not active tab
+  }, [effectiveAllA, effectiveAllB]);
 
-  // --- Smart Discrepancy Calculation Helper ---
-  const calculateMonthDiscrepancy = (monthIndex: number) => {
-      // 1. Filter transactions for this month and NOT excluded
-      const txA = allRowsA.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
-      const txB = allRowsB.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
+  // --- Detailed Stats Calculation ---
+  const getMonthStats = (monthIndex: number) => {
+      const txA = effectiveAllA.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
+      const txB = effectiveAllB.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
 
-      // 2. Calculate Sums
       const sumDebA = txA.reduce((sum, t) => sum + t.debit, 0);
       const sumCredA = txA.reduce((sum, t) => sum + t.credit, 0);
       
       const sumDebB = txB.reduce((sum, t) => sum + t.debit, 0);
       const sumCredB = txB.reduce((sum, t) => sum + t.credit, 0);
 
-      // 3. Logic: (Debit A == Credit B) AND (Credit A == Debit B)
-      // Difference = |Deb A - Cred B| + |Cred A - Deb B|
-      const diff1 = Math.abs(sumDebA - sumCredB);
-      const diff2 = Math.abs(sumCredA - sumDebB);
+      // Analysis 1: Deposits (Variizi)
+      // Expectation: Bank Debit (A) == Ledger Credit (B)
+      const diffDeposit = sumDebA - sumCredB;
+
+      // Analysis 2: Withdrawals (Pardakhti)
+      // Expectation: Bank Credit (A) == Ledger Debit (B)
+      const diffWithdrawal = sumCredA - sumDebB;
       
-      return diff1 + diff2;
+      const totalDiscrepancy = Math.abs(diffDeposit) + Math.abs(diffWithdrawal);
+      
+      return { totalDiscrepancy, diffDeposit, diffWithdrawal };
   };
 
   useEffect(() => {
       if (selectedMonth !== 'all' && !availableMonths.includes(selectedMonth)) {
           setSelectedMonth('all');
       }
-  }, [availableMonths]); // Remove activeTab dependency to prevent jumping
+  }, [availableMonths]);
 
   const filterByMonth = (data: Transaction[]) => {
       if (selectedMonth === 'all') return data;
@@ -146,8 +171,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
       const updateMatchedList = (list: Match[]) => {
           return list.map(m => {
-              // Note: For matched, modifying nested objects is tricky with immutability.
-              // We need to clone the structure if we change a property.
               let updated = false;
               let newA: any, newB: any;
 
@@ -177,10 +200,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       };
 
       onUpdateResults(newResults);
-      setSelectedRowIds(new Set()); // Clear selection after action
+      setSelectedRowIds(new Set()); 
   };
 
-  // Navy Blue Tab Styling
   const getTabClass = (tabName: Tab) => 
     `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors duration-200 whitespace-nowrap ${
       activeTab === tabName 
@@ -189,30 +211,14 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }`;
 
   const handleExportToExcel = () => {
-    // ... (Existing export logic, implicitly uses current data which now includes isExcluded flag)
-    // We can filter isExcluded here if we want export to also ignore them, but prompt says "exclude from calculations", usually you want to see them in export but maybe marked.
-    // Let's stick to existing export which dumps all data properties. The isExcluded prop will be missing from json_to_sheet unless we explicitly add it.
-    // For now, standard behavior.
-    
+    // ... (Export logic maintained)
     const XLSX = window.XLSX;
-    if (!XLSX) {
-        alert('کتابخانه اکسل بارگذاری نشده است.');
-        return;
-    }
-
+    if (!XLSX) { alert('کتابخانه اکسل بارگذاری نشده است.'); return; }
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] }; 
-
-    const setRTL = (ws: any) => {
-        if (!ws['!views']) ws['!views'] = [];
-        ws['!views'].push({ rightToLeft: true });
-        return ws;
-    };
+    const setRTL = (ws: any) => { if (!ws['!views']) ws['!views'] = []; ws['!views'].push({ rightToLeft: true }); return ws; };
 
     const generateSheetData = (data: Transaction[], sheetName: string, isDailyMode: boolean) => {
-        const filteredData = data.filter(t => !t.isExcluded); // Should we export excluded items? Maybe separately. For now, let's keep it clean.
-        // Actually, users might want to see them. Let's dump all but add a Status column.
-        
         const mapData = (t: Transaction) => ({
             'وضعیت': t.isExcluded ? 'مستثنی شده' : 'فعال',
             'ردیف': t.row,
@@ -224,52 +230,27 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         });
 
         if (isDailyMode) {
-            // ... (Daily logic adapted)
              const groups: Record<string, Transaction[]> = {};
             const dateKeys: string[] = [];
-            data.forEach(t => {
-                const k = t.originalDate;
-                if (!groups[k]) { groups[k] = []; dateKeys.push(k); }
-                groups[k].push(t);
-            });
+            data.forEach(t => { const k = t.originalDate; if (!groups[k]) { groups[k] = []; dateKeys.push(k); } groups[k].push(t); });
             dateKeys.sort();
-
             const aoa: any[][] = [];
             dateKeys.forEach(date => {
                 const group = groups[date];
                 const totalDebit = group.reduce((acc, t) => acc + (t.isExcluded ? 0 : t.debit), 0);
                 const totalCredit = group.reduce((acc, t) => acc + (t.isExcluded ? 0 : t.credit), 0);
-
                 aoa.push([`تاریخ: ${date}`, '', '', '', '', '', '']); 
                 aoa.push(['وضعیت', 'ردیف', 'ردگیری', 'شرح', 'بدهکار', 'بستانکار']); 
-
-                group.forEach(t => {
-                    aoa.push([
-                        t.isExcluded ? 'مستثنی شده' : 'فعال',
-                        t.row,
-                        t.tracking || '',
-                        t.description,
-                        t.debit,
-                        t.credit
-                    ]);
-                });
+                group.forEach(t => { aoa.push([ t.isExcluded ? 'مستثنی شده' : 'فعال', t.row, t.tracking || '', t.description, t.debit, t.credit ]); });
                 aoa.push(['جمع موثر روز', '', '', '', totalDebit, totalCredit]);
                 aoa.push([]); 
             });
-
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            setRTL(ws);
-            XLSX.utils.book_append_sheet(wb, ws, sheetName);
-
+            const ws = XLSX.utils.aoa_to_sheet(aoa); setRTL(ws); XLSX.utils.book_append_sheet(wb, ws, sheetName);
         } else {
-            const wsData = data.map(mapData);
-            const ws = XLSX.utils.json_to_sheet(wsData);
-            setRTL(ws);
-            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            const wsData = data.map(mapData); const ws = XLSX.utils.json_to_sheet(wsData); setRTL(ws); XLSX.utils.book_append_sheet(wb, ws, sheetName);
         }
     };
     
-    // ... reuse logic
     generateSheetData(results.unmatchedA, `مغایرت ${fileAName.substring(0, 10)}`, localGroupingMode === 'daily');
     generateSheetData(results.unmatchedB, `مغایرت ${fileBName.substring(0, 10)}`, localGroupingMode === 'daily');
     XLSX.writeFile(wb, `صورت_مغایرت.xlsx`);
@@ -340,7 +321,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         </div>
         
         {availableMonths.length > 0 && (
-            <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#1e293b] rounded-lg border border-slate-700">
+            <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#1e293b] rounded-lg border border-slate-700 relative z-20">
                 <span className="text-xs text-slate-300 font-bold ml-2 shrink-0">فیلتر ماه:</span>
                 <button 
                     onClick={() => setSelectedMonth('all')}
@@ -350,27 +331,72 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <span className="text-[10px] opacity-70 mt-1">همه تراکنش‌ها</span>
                 </button>
                 {availableMonths.map(m => {
-                    const diff = calculateMonthDiscrepancy(m);
-                    const isBalanced = diff < 1; // Tolerance
+                    const { totalDiscrepancy, diffDeposit, diffWithdrawal } = getMonthStats(m);
+                    const isBalanced = totalDiscrepancy < 1; 
+                    
                     return (
-                        <button
-                            key={m}
-                            onClick={() => setSelectedMonth(m)}
-                            className={`min-w-[90px] px-3 py-1.5 flex flex-col items-center justify-center rounded-lg border transition-all whitespace-nowrap ${selectedMonth === m ? 'bg-cyan-900/50 border-cyan-500/50' : 'border-slate-700 hover:bg-slate-800 bg-[#0f172a]'}`}
-                        >
-                            <span className={`text-xs font-bold mb-1 ${selectedMonth === m ? 'text-cyan-200' : 'text-slate-300'}`}>
-                                {PERSIAN_MONTHS[m - 1]}
-                            </span>
-                            {isBalanced ? (
-                                <span className="text-emerald-400 text-[10px] font-bold flex items-center gap-1 bg-emerald-500/10 px-2 rounded-full">
-                                    ✓ تراز
+                        <div key={m} className="relative group">
+                            <button
+                                onClick={() => setSelectedMonth(m)}
+                                className={`min-w-[90px] px-3 py-1.5 flex flex-col items-center justify-center rounded-lg border transition-all whitespace-nowrap cursor-pointer ${selectedMonth === m ? 'bg-cyan-900/50 border-cyan-500/50' : 'border-slate-700 hover:bg-slate-800 bg-[#0f172a]'}`}
+                            >
+                                <span className={`text-xs font-bold mb-1 ${selectedMonth === m ? 'text-cyan-200' : 'text-slate-300'}`}>
+                                    {PERSIAN_MONTHS[m - 1]}
                                 </span>
-                            ) : (
-                                <span className="text-rose-400 text-[10px] font-mono font-bold bg-rose-500/10 px-1 rounded">
-                                    {currencyFormatter.format(Math.round(diff))}
-                                </span>
+                                {isBalanced ? (
+                                    <span className="text-emerald-400 text-[10px] font-bold flex items-center gap-1 bg-emerald-500/10 px-2 rounded-full">
+                                        ✓ تراز
+                                    </span>
+                                ) : (
+                                    <span className="text-rose-400 text-[10px] font-mono font-bold bg-rose-500/10 px-1 rounded">
+                                        {currencyFormatter.format(Math.round(totalDiscrepancy))}
+                                    </span>
+                                )}
+                            </button>
+
+                            {/* Tooltip Breakdown */}
+                            {!isBalanced && (
+                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-64 bg-slate-900 border border-slate-600 p-3 rounded-lg shadow-2xl z-50 hidden group-hover:flex flex-col gap-2 pointer-events-none origin-bottom animate-in zoom-in-95 duration-200">
+                                    <div className="text-[10px] font-bold text-slate-400 border-b border-slate-700 pb-1 text-center mb-1">
+                                        تحلیل مغایرت {PERSIAN_MONTHS[m - 1]}
+                                    </div>
+                                    
+                                    {/* Deposit Analysis */}
+                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diffDeposit) > 1 ? 'border-amber-500/30' : 'border-slate-700'}`}>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-[10px] text-slate-300">سمت واریزی‌ها:</span>
+                                            <span className={`text-[10px] font-mono ${Math.abs(diffDeposit) > 1 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
+                                                {currencyFormatter.format(Math.abs(diffDeposit))}
+                                            </span>
+                                        </div>
+                                        {Math.abs(diffDeposit) > 1 && (
+                                            <p className="text-[9px] text-slate-400 leading-tight">
+                                                {diffDeposit > 0 
+                                                    ? `واریزی بانک بیشتر از ثبت دفاتر است.`
+                                                    : `ثبت دریافتی دفاتر بیشتر از واریز بانک است.`}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Withdrawal Analysis */}
+                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diffWithdrawal) > 1 ? 'border-rose-500/30' : 'border-slate-700'}`}>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-[10px] text-slate-300">سمت پرداختی‌ها:</span>
+                                            <span className={`text-[10px] font-mono ${Math.abs(diffWithdrawal) > 1 ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
+                                                {currencyFormatter.format(Math.abs(diffWithdrawal))}
+                                            </span>
+                                        </div>
+                                        {Math.abs(diffWithdrawal) > 1 && (
+                                            <p className="text-[9px] text-slate-400 leading-tight">
+                                                {diffWithdrawal > 0
+                                                    ? `برداشت بانک بیشتر از ثبت دفاتر است.`
+                                                    : `ثبت پرداختی دفاتر بیشتر از برداشت بانک است.`}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
                             )}
-                        </button>
+                        </div>
                     );
                 })}
             </div>

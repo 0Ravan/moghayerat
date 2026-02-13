@@ -26,7 +26,7 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Smart Month Filters:** Monthly filter buttons dynamically calculate and display the macro discrepancy for each month (Debit A vs Credit B & Credit A vs Debit B). Green check for balanced, red amount for discrepancies.
+  - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Deposits (Deb A vs Cred B) and Withdrawals (Cred A vs Deb B) with descriptive text.
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
     - **Green Badge:** Balanced (Zero Discrepancy).
     - **Red Pulsing Badge:** Discrepancy amount displayed.
