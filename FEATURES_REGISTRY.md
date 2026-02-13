@@ -27,6 +27,9 @@ This file serves as the single source of truth for the application's capabilitie
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
   - **Smart Month Filters:** Monthly filter buttons dynamically calculate and display the macro discrepancy for each month (Debit A vs Credit B & Credit A vs Debit B). Green check for balanced, red amount for discrepancies.
+  - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
+    - **Green Badge:** Balanced (Zero Discrepancy).
+    - **Red Pulsing Badge:** Discrepancy amount displayed.
   - **Multi-Select & Exclusion:** Checkboxes on rows allow selecting multiple items. A floating action bar appears to Toggle "Exclude from Calculations".
   - **Dynamic Column Widths (Auto-Fit):** Columns (Date, Amount, Row, Tracking) are set to `whitespace-nowrap` within a `table-auto` layout to perfectly fit their content without extra spacing.
   - **Fluid Description Column:** The 'Description' column header is set to `w-full` to occupy all remaining table space, while the cell content retains truncation rules.

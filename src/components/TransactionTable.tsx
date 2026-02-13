@@ -81,7 +81,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   groupingMode = 'monthly',
   selectedIds = new Set(),
   onToggleSelection,
-  onSelectAll
+  onSelectAll,
+  potentialMatches // Used for calculating daily discrepancies
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
@@ -338,10 +339,58 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           const group = groups[date];
           const totalDebit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.debit), 0);
           const totalCredit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.credit), 0);
+
+          // Calculate Daily Discrepancy
+          let dailyDiff = 0;
+          let hasDiscrepancy = false;
+          let showDiscrepancy = false;
+
+          // Only calculate if we have the "other side" data
+          if (potentialMatches && potentialMatches.length > 0) {
+              showDiscrepancy = true;
+              // Find transactions in the other file for THIS date
+              const otherSideGroup = potentialMatches.filter(t => t.originalDate === date && !t.isExcluded);
+              
+              const otherDebit = otherSideGroup.reduce((sum, t) => sum + t.debit, 0);
+              const otherCredit = otherSideGroup.reduce((sum, t) => sum + t.credit, 0);
+              
+              // Logic: (My Debit - Other Credit) + (My Credit - Other Debit)
+              const netDebitDiff = Math.abs(totalDebit - otherCredit);
+              const netCreditDiff = Math.abs(totalCredit - otherDebit);
+              
+              dailyDiff = netDebitDiff + netCreditDiff;
+              if (dailyDiff > 0.5) { // 0.5 Tolerance
+                  hasDiscrepancy = true;
+              }
+          }
+
           return (
               <React.Fragment key={date}>
                   <tr className="bg-slate-700 border border-slate-600 shadow-md">
-                      <td colSpan={unmatchedColSpan} className="p-2 text-xs font-bold text-slate-200 text-center tracking-widest border border-slate-600">{date}</td>
+                      <td colSpan={unmatchedColSpan} className="p-0 border border-slate-600">
+                          <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-slate-700 to-slate-800">
+                              <div className="flex items-center gap-3">
+                                  <span className="text-xs font-black text-slate-200 tracking-widest bg-slate-900/50 px-2 py-1 rounded border border-slate-600">{date}</span>
+                                  <span className="text-[10px] text-slate-400">({group.length} مورد)</span>
+                              </div>
+                              
+                              {showDiscrepancy && (
+                                  hasDiscrepancy ? (
+                                      <div className="flex items-center gap-2 bg-red-950/60 border border-red-500/40 px-3 py-1 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.2)]">
+                                          <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
+                                          <span className="text-[10px] font-bold text-red-300">
+                                              ⚠️ مغایرت: {currencyFormatter.format(Math.round(dailyDiff))}
+                                          </span>
+                                      </div>
+                                  ) : (
+                                      <div className="flex items-center gap-1 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1 rounded-full">
+                                          <span className="text-emerald-400 text-xs">✓</span>
+                                          <span className="text-[10px] font-bold text-emerald-400">تراز (بدون مغایرت)</span>
+                                      </div>
+                                  )
+                              )}
+                          </div>
+                      </td>
                   </tr>
                   {group.map((t, idx) => renderUnmatchedRow(t, idx))}
                   <tr className="bg-slate-800 border-t border-slate-700 font-bold text-xs">
