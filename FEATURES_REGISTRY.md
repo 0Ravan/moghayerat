@@ -25,7 +25,8 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Strict Content Fit:** All columns (Description, Date, Amount, etc.) are set to `whitespace-nowrap` with no fixed width. They automatically expand to fit their content perfectly and do not stretch to fill empty space.
+  - **Strict Content Fit (General):** Most columns (Date, Amount, Row) are set to `whitespace-nowrap` with no fixed width to auto-fit content.
+  - **Fixed Description Column:** The 'Description' column is strictly set to `300px` width with `whitespace-normal` (text wrapping) enabled to handle long descriptions without breaking the table layout.
   - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability.
   - **Filtering:** Per-column text/numeric filters.
@@ -58,8 +59,11 @@ This file serves as the single source of truth for the application's capabilitie
 - **Clerk Authentication:** 
   - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
   - **Custom UI:** Dark theme (#190F0F) login screen with custom welcome text.
-  - **Hidden Socials/SignUp:** Social login buttons (Google) and sign-up links are explicitly hidden via Clerk `appearance` props to ensure private access only.
+  - **Notice Box:** Explicit notice on login screen regarding access restrictions and contact info for credentials.
+  - **Plan Request:** "Subscription Plans" button opening a modal with plan details and a request form (Name, Mobile).
+  - **Hidden Socials/SignUp:** Social login buttons (Google) and sign-up links are explicitly hidden via Clerk `appearance` props.
   - **User Profile:** `UserButton` integrated into the header for session management.
+  - **Signature:** Developer signature visible on both login screen and main dashboard.
 
 ---
 *Last Updated: 2024-05-28*

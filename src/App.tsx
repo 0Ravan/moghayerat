@@ -6,6 +6,7 @@ import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
 import { BalanceInput } from './components/BalanceInput';
+import { PlanRequest } from './components/PlanRequest';
 import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon, SettingsIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
@@ -80,6 +81,9 @@ export default function App() {
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  
+  // Plans Modal
+  const [showPlans, setShowPlans] = useState(false);
 
   const calculateBalance = (data: Transaction[]) => {
       let totalDebit = 0;
@@ -191,6 +195,15 @@ export default function App() {
                 </p>
              </div>
 
+             {/* Notice Box */}
+             <div className="w-full mb-6 p-4 bg-amber-900/10 border border-amber-600/30 rounded-xl animate-in zoom-in-95 duration-500 delay-75">
+                 <p className="text-amber-400/90 text-[11px] leading-5 text-justify font-bold">
+                    <span className="block mb-1 text-amber-300 text-center text-xs">⚠️ توجه مهم</span>
+                    فقط افرادی که نام کاربری و رمز عبور را تهیه کرده‌اند مجاز به استفاده از این پنل می‌باشند. 
+                    لذا برای تهیه اشتراک، لطفاً با شماره <span className="font-mono text-amber-200 mx-1">09388079797</span> در پیام‌رسان‌های داخلی/خارجی یا از طریق پیامک در ارتباط باشید و درخواست خود را ارسال نمایید.
+                 </p>
+             </div>
+
              {/* Clerk Login Component with Custom Appearance */}
              <div className="w-full animate-in zoom-in-95 duration-500 delay-100">
                 <SignIn 
@@ -205,16 +218,30 @@ export default function App() {
                       formFieldLabel: "text-gray-300",
                       formFieldInput: "bg-gray-800 border-gray-700 text-white",
                       formButtonPrimary: "bg-blue-600 hover:bg-blue-700 text-white",
-                      footer: "hidden" // Extra measure to hide footer if needed
+                      footer: "hidden" 
                     }
                   }}
                 />
+             </div>
+             
+             {/* Plan Request Button */}
+             <div className="mt-6 w-full animate-in slide-in-from-bottom-2 delay-200">
+                <button 
+                    onClick={() => setShowPlans(true)}
+                    className="w-full py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-xl transition-all font-bold text-xs flex items-center justify-center gap-2 group"
+                >
+                    <span className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse"></span>
+                    تعرفه اشتراک و ثبت درخواست
+                </button>
              </div>
              
              <div className="mt-8 text-center opacity-40 hover:opacity-100 transition-opacity duration-300">
                 <p className="text-[10px] text-slate-500 font-mono">Protected by Clerk Security</p>
              </div>
           </div>
+          
+          <Signature />
+          <PlanRequest isOpen={showPlans} onClose={() => setShowPlans(false)} />
         </div>
       </SignedOut>
 
