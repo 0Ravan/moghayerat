@@ -25,7 +25,8 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Smart Column Sizing:** All columns, including 'Description', fit content tightly (`1%` width technique). 'Description' expands to fit full text without truncation.
+  - **Strict Content Fit:** All columns (Description, Date, Amount, etc.) are set to `whitespace-nowrap` with no fixed width. They automatically expand to fit their content perfectly and do not stretch to fill empty space.
+  - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability.
   - **Filtering:** Per-column text/numeric filters.
   - **Grouping Modes:** Toggle between 'Monthly' and 'Daily' views for unmatched items.
