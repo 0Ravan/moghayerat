@@ -6,7 +6,6 @@ import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
 import { BalanceInput } from './components/BalanceInput';
-import { PlanRequest } from './components/PlanRequest';
 import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon, SettingsIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
@@ -81,9 +80,6 @@ export default function App() {
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  
-  // Plans Modal
-  const [showPlans, setShowPlans] = useState(false);
 
   const calculateBalance = (data: Transaction[]) => {
       let totalDebit = 0;
@@ -224,24 +220,12 @@ export default function App() {
                 />
              </div>
              
-             {/* Plan Request Button */}
-             <div className="mt-6 w-full animate-in slide-in-from-bottom-2 delay-200">
-                <button 
-                    onClick={() => setShowPlans(true)}
-                    className="w-full py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-xl transition-all font-bold text-xs flex items-center justify-center gap-2 group"
-                >
-                    <span className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse"></span>
-                    تعرفه اشتراک و ثبت درخواست
-                </button>
-             </div>
-             
              <div className="mt-8 text-center opacity-40 hover:opacity-100 transition-opacity duration-300">
                 <p className="text-[10px] text-slate-500 font-mono">Protected by Clerk Security</p>
              </div>
           </div>
           
           <Signature />
-          <PlanRequest isOpen={showPlans} onClose={() => setShowPlans(false)} />
         </div>
       </SignedOut>
 

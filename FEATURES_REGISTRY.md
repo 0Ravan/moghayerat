@@ -60,7 +60,6 @@ This file serves as the single source of truth for the application's capabilitie
   - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
   - **Custom UI:** Dark theme (#190F0F) login screen with custom welcome text.
   - **Notice Box:** Explicit notice on login screen regarding access restrictions and contact info for credentials.
-  - **Plan Request:** "Subscription Plans" button opening a modal with plan details and a request form (Name, Mobile).
   - **Hidden Socials/SignUp:** Social login buttons (Google) and sign-up links are explicitly hidden via Clerk `appearance` props.
   - **User Profile:** `UserButton` integrated into the header for session management.
   - **Signature:** Developer signature visible on both login screen and main dashboard.
