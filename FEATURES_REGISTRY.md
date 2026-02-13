@@ -26,7 +26,8 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Deposits (Deb A vs Cred B) and Withdrawals (Cred A vs Deb B) with descriptive text.
+  - **Dynamic Discrepancy Dashboard:** Located above month filters, this dashboard provides a real-time, dynamic breakdown of discrepancies (Debit A vs Credit B and vice versa) using user-defined account names. It reacts instantly to exclusion changes.
+  - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Debits vs Credits using dynamic account names defined by the user (no hardcoded "Bank" or "Ledger").
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
     - **Green Badge:** Balanced (Zero Discrepancy).
     - **Red Pulsing Badge:** Discrepancy amount displayed.
@@ -49,6 +50,7 @@ This file serves as the single source of truth for the application's capabilitie
   - Mirror View (Side-by-side unmatched).
   - Support for Daily/Monthly grouping in export.
 - **Printable Reports (`PrintModal` & `PrintLayout`):**
+  - **Dynamic Account Names:** All reports use the user-defined account names instead of hardcoded "Bank" or "Ledger".
   - **Fixed data fields alignment and table layout in Print view:**
     - Uses `table-fixed` for precise column control.
     - Specific widths: Row (`w-8`), Tracking (`w-20`), Date (`w-16`), Debit/Credit (`w-20`).

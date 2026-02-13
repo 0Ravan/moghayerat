@@ -171,7 +171,7 @@ const StandardReconciliationView: React.FC<{
                     <table className="w-full text-sm">
                         <tbody>
                             <tr>
-                                <td className="font-bold pb-2 border-b border-gray-200">مانده طبق دفاتر {nameA} ({natureNameA})</td>
+                                <td className="font-bold pb-2 border-b border-gray-200">مانده طبق {nameA} ({natureNameA})</td>
                                 <td className="text-left font-mono pb-2 border-b border-gray-200">{currencyFormatter.format(balanceA.amount)}</td>
                             </tr>
                             <tr>
@@ -201,7 +201,7 @@ const StandardReconciliationView: React.FC<{
                     <table className="w-full text-sm">
                         <tbody>
                             <tr>
-                                <td className="font-bold pb-2 border-b border-gray-200">مانده طبق دفاتر {nameB} ({natureNameB})</td>
+                                <td className="font-bold pb-2 border-b border-gray-200">مانده طبق {nameB} ({natureNameB})</td>
                                 <td className="text-left font-mono pb-2 border-b border-gray-200">{currencyFormatter.format(balanceB.amount)}</td>
                             </tr>
                             <tr>

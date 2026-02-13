@@ -73,10 +73,10 @@ export default function App() {
   const [reconOptions, setReconOptions] = useState<ReconOptionsType>(initialReconOptions);
   const [balances, setBalances] = useState<BalanceInfo>({});
   
-  // Simplified Naming State
+  // Simplified Naming State - UPDATED DEFAULTS
   const [companyName, setCompanyName] = useState('شرکت نمونه');
-  const [partyAName, setPartyAName] = useState('بانک / طرف حساب اول');
-  const [partyBName, setPartyBName] = useState('دفاتر / طرف حساب دوم');
+  const [partyAName, setPartyAName] = useState('حساب اول (راست)');
+  const [partyBName, setPartyBName] = useState('حساب دوم (چپ)');
   
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);

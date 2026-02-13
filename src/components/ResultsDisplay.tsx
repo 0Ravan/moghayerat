@@ -58,9 +58,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   }, [activeTab]);
 
   // --- REFINED DATA SOURCES ---
-  // Instead of using raw allRowsA/B props (which might be stale regarding isExcluded),
-  // we reconstruct the full lists from the current 'results' state.
-  // This ensures the monthly filters react immediately to exclusion toggles.
   const effectiveAllA = useMemo(() => {
       const list = [...results.unmatchedA];
       results.matched.forEach(m => {
@@ -94,7 +91,30 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     return Array.from(months).sort((a, b) => a - b);
   }, [effectiveAllA, effectiveAllB]);
 
-  // --- Detailed Stats Calculation ---
+  // --- Dashboard Stats Calculation ---
+  const dashboardStats = useMemo(() => {
+      const filterFn = (t: Transaction) => {
+          if (t.isExcluded) return false;
+          if (selectedMonth === 'all') return true;
+          return t.monthIndex === selectedMonth;
+      };
+
+      const activeA = effectiveAllA.filter(filterFn);
+      const activeB = effectiveAllB.filter(filterFn);
+
+      const totalDebit1 = activeA.reduce((sum, t) => sum + t.debit, 0);
+      const totalCredit1 = activeA.reduce((sum, t) => sum + t.credit, 0);
+      
+      const totalDebit2 = activeB.reduce((sum, t) => sum + t.debit, 0);
+      const totalCredit2 = activeB.reduce((sum, t) => sum + t.credit, 0);
+
+      const diffSide1 = Math.abs(totalDebit1 - totalCredit2);
+      const diffSide2 = Math.abs(totalCredit1 - totalDebit2);
+
+      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2 };
+  }, [effectiveAllA, effectiveAllB, selectedMonth]);
+
+  // --- Detailed Stats Calculation with DYNAMIC LABELS ---
   const getMonthStats = (monthIndex: number) => {
       const txA = effectiveAllA.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
       const txB = effectiveAllB.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
@@ -105,17 +125,15 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       const sumDebB = txB.reduce((sum, t) => sum + t.debit, 0);
       const sumCredB = txB.reduce((sum, t) => sum + t.credit, 0);
 
-      // Analysis 1: Deposits (Variizi)
-      // Expectation: Bank Debit (A) == Ledger Credit (B)
-      const diffDeposit = sumDebA - sumCredB;
+      // Comparison 1: Debit A vs Credit B
+      const diff1 = sumDebA - sumCredB;
 
-      // Analysis 2: Withdrawals (Pardakhti)
-      // Expectation: Bank Credit (A) == Ledger Debit (B)
-      const diffWithdrawal = sumCredA - sumDebB;
+      // Comparison 2: Credit A vs Debit B
+      const diff2 = sumCredA - sumDebB;
       
-      const totalDiscrepancy = Math.abs(diffDeposit) + Math.abs(diffWithdrawal);
+      const totalDiscrepancy = Math.abs(diff1) + Math.abs(diff2);
       
-      return { totalDiscrepancy, diffDeposit, diffWithdrawal };
+      return { totalDiscrepancy, diff1, diff2 };
   };
 
   useEffect(() => {
@@ -320,6 +338,51 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             </div>
         </div>
         
+        {/* Dynamic Discrepancy Dashboard */}
+        <div className="w-full bg-[#1e293b]/50 border border-slate-700 rounded-xl p-4 mb-4 shadow-lg flex flex-col md:flex-row gap-4 dir-rtl text-right">
+            
+            {/* Side 1: Debit A vs Credit B */}
+            <div className="w-full md:w-1/2 bg-[#0f172a] p-4 rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors">
+                <div className="text-slate-400 text-xs mb-2 font-bold flex items-center gap-2">
+                    <span className="w-2 h-2 bg-amber-400 rounded-full"></span>
+                    تحلیل بدهکار ({fileAName}) / بستانکار ({fileBName})
+                </div>
+                <div className={`text-lg font-mono font-bold mb-2 ${dashboardStats.diffSide1 < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {dashboardStats.diffSide1 < 1 ? '✅ تراز برقرار است' : `اختلاف: ${currencyFormatter.format(dashboardStats.diffSide1)}`}
+                </div>
+                <div className="text-[11px] text-slate-400 leading-relaxed">
+                    {dashboardStats.diffSide1 < 1 ? (
+                        "در این بخش هیچ مغایرتی وجود ندارد."
+                    ) : dashboardStats.totalDebit1 > dashboardStats.totalCredit2 ? (
+                        `گردش بدهکار "${fileAName}" بیشتر از گردش بستانکار "${fileBName}" است.`
+                    ) : (
+                        `گردش بستانکار "${fileBName}" بیشتر از گردش بدهکار "${fileAName}" است.`
+                    )}
+                </div>
+            </div>
+
+            {/* Side 2: Credit A vs Debit B */}
+            <div className="w-full md:w-1/2 bg-[#0f172a] p-4 rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors">
+                <div className="text-slate-400 text-xs mb-2 font-bold flex items-center gap-2">
+                    <span className="w-2 h-2 bg-sky-400 rounded-full"></span>
+                    تحلیل بستانکار ({fileAName}) / بدهکار ({fileBName})
+                </div>
+                <div className={`text-lg font-mono font-bold mb-2 ${dashboardStats.diffSide2 < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {dashboardStats.diffSide2 < 1 ? '✅ تراز برقرار است' : `اختلاف: ${currencyFormatter.format(dashboardStats.diffSide2)}`}
+                </div>
+                <div className="text-[11px] text-slate-400 leading-relaxed">
+                    {dashboardStats.diffSide2 < 1 ? (
+                        "در این بخش هیچ مغایرتی وجود ندارد."
+                    ) : dashboardStats.totalCredit1 > dashboardStats.totalDebit2 ? (
+                        `گردش بستانکار "${fileAName}" بیشتر از گردش بدهکار "${fileBName}" است.`
+                    ) : (
+                        `گردش بدهکار "${fileBName}" بیشتر از گردش بستانکار "${fileAName}" است.`
+                    )}
+                </div>
+            </div>
+
+        </div>
+
         {availableMonths.length > 0 && (
             <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#1e293b] rounded-lg border border-slate-700 relative z-20">
                 <span className="text-xs text-slate-300 font-bold ml-2 shrink-0">فیلتر ماه:</span>
@@ -331,7 +394,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <span className="text-[10px] opacity-70 mt-1">همه تراکنش‌ها</span>
                 </button>
                 {availableMonths.map(m => {
-                    const { totalDiscrepancy, diffDeposit, diffWithdrawal } = getMonthStats(m);
+                    const { totalDiscrepancy, diff1, diff2 } = getMonthStats(m);
                     const isBalanced = totalDiscrepancy < 1; 
                     
                     return (
@@ -354,43 +417,43 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                                 )}
                             </button>
 
-                            {/* Tooltip Breakdown */}
+                            {/* Tooltip Breakdown - DYNAMIC */}
                             {!isBalanced && (
-                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-64 bg-slate-900 border border-slate-600 p-3 rounded-lg shadow-2xl z-50 hidden group-hover:flex flex-col gap-2 pointer-events-none origin-bottom animate-in zoom-in-95 duration-200">
+                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-72 bg-slate-900 border border-slate-600 p-3 rounded-lg shadow-2xl z-50 hidden group-hover:flex flex-col gap-2 pointer-events-none origin-bottom animate-in zoom-in-95 duration-200">
                                     <div className="text-[10px] font-bold text-slate-400 border-b border-slate-700 pb-1 text-center mb-1">
                                         تحلیل مغایرت {PERSIAN_MONTHS[m - 1]}
                                     </div>
                                     
-                                    {/* Deposit Analysis */}
-                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diffDeposit) > 1 ? 'border-amber-500/30' : 'border-slate-700'}`}>
+                                    {/* Section 1 Analysis: Debit A vs Credit B */}
+                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diff1) > 1 ? 'border-amber-500/30' : 'border-slate-700'}`}>
                                         <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] text-slate-300">سمت واریزی‌ها:</span>
-                                            <span className={`text-[10px] font-mono ${Math.abs(diffDeposit) > 1 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
-                                                {currencyFormatter.format(Math.abs(diffDeposit))}
-                                            </span>
+                                            <span className="text-[10px] text-slate-300">مقایسه بدهکار {fileAName} / بستانکار {fileBName}:</span>
                                         </div>
-                                        {Math.abs(diffDeposit) > 1 && (
+                                        <span className={`block text-left text-[10px] font-mono mb-1 ${Math.abs(diff1) > 1 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
+                                            {currencyFormatter.format(Math.abs(diff1))}
+                                        </span>
+                                        {Math.abs(diff1) > 1 && (
                                             <p className="text-[9px] text-slate-400 leading-tight">
-                                                {diffDeposit > 0 
-                                                    ? `واریزی بانک بیشتر از ثبت دفاتر است.`
-                                                    : `ثبت دریافتی دفاتر بیشتر از واریز بانک است.`}
+                                                {diff1 > 0 
+                                                    ? `جمع بدهکار ${fileAName} بیشتر از بستانکار ${fileBName} است.`
+                                                    : `جمع بستانکار ${fileBName} بیشتر از بدهکار ${fileAName} است.`}
                                             </p>
                                         )}
                                     </div>
 
-                                    {/* Withdrawal Analysis */}
-                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diffWithdrawal) > 1 ? 'border-rose-500/30' : 'border-slate-700'}`}>
+                                    {/* Section 2 Analysis: Credit A vs Debit B */}
+                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diff2) > 1 ? 'border-rose-500/30' : 'border-slate-700'}`}>
                                         <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] text-slate-300">سمت پرداختی‌ها:</span>
-                                            <span className={`text-[10px] font-mono ${Math.abs(diffWithdrawal) > 1 ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
-                                                {currencyFormatter.format(Math.abs(diffWithdrawal))}
-                                            </span>
+                                            <span className="text-[10px] text-slate-300">مقایسه بستانکار {fileAName} / بدهکار {fileBName}:</span>
                                         </div>
-                                        {Math.abs(diffWithdrawal) > 1 && (
+                                        <span className={`block text-left text-[10px] font-mono mb-1 ${Math.abs(diff2) > 1 ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
+                                            {currencyFormatter.format(Math.abs(diff2))}
+                                        </span>
+                                        {Math.abs(diff2) > 1 && (
                                             <p className="text-[9px] text-slate-400 leading-tight">
-                                                {diffWithdrawal > 0
-                                                    ? `برداشت بانک بیشتر از ثبت دفاتر است.`
-                                                    : `ثبت پرداختی دفاتر بیشتر از برداشت بانک است.`}
+                                                {diff2 > 0
+                                                    ? `جمع بستانکار ${fileAName} بیشتر از بدهکار ${fileBName} است.`
+                                                    : `جمع بدهکار ${fileBName} بیشتر از بستانکار ${fileAName} است.`}
                                             </p>
                                         )}
                                     </div>
@@ -419,7 +482,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
               isUnmatched
-              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileAName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileAName}`}
               groupingMode={localGroupingMode}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
@@ -431,7 +494,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
               isUnmatched
-              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز در دفاتر: ${fileBName}`}
+              tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileBName}`}
               groupingMode={localGroupingMode}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
