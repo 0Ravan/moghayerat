@@ -1,7 +1,6 @@
 
 /*
   Robust Jalali/Gregorian Date Converter
-  Based on the standard Jalaali algorithm (Breaks method).
 */
 
 const breaks =  [ -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210
@@ -141,8 +140,6 @@ export function parseFlexibleDate(input: any): { date: Date, formatted: string, 
     };
 
     // 1. Check Excel Serial Number
-    // Excel dates > 1000 and < 60000 are likely Greg serials (1900-2060ish)
-    // Jalali dates as integers (14030101) are > 13,000,000.
     const num = Number(rawStr);
     if (!isNaN(num) && num > 1000 && num < 100000 && String(num).indexOf('.') === -1) {
         const excelEpoch = new Date(Date.UTC(1899, 11, 30));
@@ -162,7 +159,7 @@ export function parseFlexibleDate(input: any): { date: Date, formatted: string, 
         }
     }
 
-    // 3. Check Delimited String (1403/1/1 or 1403-1-1)
+    // 3. Check Delimited String (1403/1/1 or 1403-1-1 or 1403.1.1)
     const parts = rawStr.split(/[\/\-\.\s]+/);
     if (parts.length === 3) {
         const p1 = parseInt(parts[0]);
@@ -181,7 +178,13 @@ export function parseFlexibleDate(input: any): { date: Date, formatted: string, 
         }
     }
 
-    // Fallback: Return today, indicate invalid
+    // Fallback: If parsing fails, try JS Date parser, then default to today
+    const fallbackDate = new Date(rawStr);
+    if (!isNaN(fallbackDate.getTime())) {
+         const j = g2j(fallbackDate.getFullYear(), fallbackDate.getMonth()+1, fallbackDate.getDate());
+         return { date: fallbackDate, formatted: fmt(j.jy, j.jm, j.jd), month: j.jm };
+    }
+
     const now = new Date();
     const jNow = g2j(now.getFullYear(), now.getMonth()+1, now.getDate());
     return {
