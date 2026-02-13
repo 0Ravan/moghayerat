@@ -54,5 +54,11 @@ This file serves as the single source of truth for the application's capabilitie
 - **Balance Input:** Manual entry of initial/final ledger balances for generating the Standard Reconciliation Statement.
 - **Column Mapping:** UI for mapping source file columns to internal schema (Date, Description, Debit, Credit, Tracking).
 
+## 6. Security & Authentication
+- **Clerk Authentication:** 
+  - Login wall (`SignedOut` / `SignedIn`) protecting the main app.
+  - **No Sign-Up:** Sign-up options are hidden and disabled to ensure private access only.
+  - **User Profile:** `UserButton` integrated into the header for session management.
+
 ---
 *Last Updated: 2024-05-28*

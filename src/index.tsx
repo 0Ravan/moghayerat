@@ -1,6 +1,8 @@
+
 import React, { ErrorInfo, ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import ReactGA from "react-ga4";
+import { ClerkProvider } from '@clerk/clerk-react';
 import App from './App';
 
 // Initialize Google Analytics 4
@@ -8,6 +10,13 @@ ReactGA.initialize("G-CPF75WQRZC");
 
 // Send initial page view
 ReactGA.send({ hitType: "pageview", page: window.location.pathname + window.location.search });
+
+// Import Clerk Key
+const PUBLISHABLE_KEY = (import.meta as any).env.VITE_CLERK_PUBLISHABLE_KEY;
+
+if (!PUBLISHABLE_KEY) {
+  throw new Error("Missing Publishable Key. Please add VITE_CLERK_PUBLISHABLE_KEY to your .env file.");
+}
 
 interface ErrorBoundaryProps {
   children?: ReactNode;
@@ -63,7 +72,9 @@ const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
-      <App />
+      <ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/">
+        <App />
+      </ClerkProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );
