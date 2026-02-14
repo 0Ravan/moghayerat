@@ -20,6 +20,8 @@ interface TransactionTableProps {
   selectedIds?: Set<string>;
   onToggleSelection?: (id: string, multi?: boolean) => void;
   onSelectAll?: (ids: string[]) => void;
+  // New interaction for time investigation
+  onDateClick?: (transaction: Transaction) => void;
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
@@ -45,8 +47,9 @@ const TransactionRow: React.FC<{
     className?: string, 
     showTracking?: boolean,
     isSelected?: boolean,
-    onSelect?: () => void
-}> = ({ transaction, className, showTracking, isSelected, onSelect }) => (
+    onSelect?: () => void,
+    onDateClick?: () => void
+}> = ({ transaction, className, showTracking, isSelected, onSelect, onDateClick }) => (
     <tr className={`${className} ${transaction.isExcluded ? 'opacity-40 grayscale' : ''} transition-all duration-200`}>
         <td className="p-2 border border-slate-600 text-center w-8">
             <input 
@@ -58,7 +61,14 @@ const TransactionRow: React.FC<{
         </td>
         <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{transaction.row}</td>
         {showTracking && <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{transaction.tracking || ''}</td>}
-        <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(transaction.date)}</td>
+        <td 
+            className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors group relative ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} 
+            dir="ltr"
+            onDoubleClick={onDateClick}
+            title="دبل کلیک برای بررسی زمانی"
+        >
+            {formatDate(transaction.date)}
+        </td>
         <td 
             className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${transaction.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
             title={transaction.description}
@@ -84,7 +94,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   selectedIds = new Set(),
   onToggleSelection,
   onSelectAll,
-  potentialMatches // Used for calculating daily discrepancies
+  potentialMatches, // Used for calculating daily discrepancies
+  onDateClick
 }) => {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
@@ -214,6 +225,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         showTracking={hasTrackingData}
         isSelected={selectedIds?.has(transaction.id)}
         onSelect={() => onToggleSelection?.(transaction.id)}
+        onDateClick={() => onDateClick?.(transaction)}
       />
     );
   };
@@ -237,7 +249,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           {/* Side A */}
           <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{match.a.row}</td>
           {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.a.tracking || ''}</td>}
-          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(match.a.date)}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => onDateClick?.(match.a)} title="دبل کلیک برای بررسی">{formatDate(match.a.date)}</td>
           <td 
             className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${match.a.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
             title={match.a.description}
@@ -258,7 +270,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           >
             {match.b.description}
           </td>
-          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{formatDate(match.b.date)}</td>
+          <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => onDateClick?.(match.b)} title="دبل کلیک برای بررسی">{formatDate(match.b.date)}</td>
           {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{match.b.tracking || ''}</td>}
           <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${match.b.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{match.b.row}</td>
           {/* Checkbox B */}
@@ -304,7 +316,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td colSpan={colsA} className="p-0 align-top border border-slate-600">
                         <table className="w-full">
                             <tbody>
-                                {sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)}/>)}
+                                {sideA.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)} onDateClick={() => onDateClick?.(t)}/>)}
                             </tbody>
                         </table>
                     </td>
@@ -312,7 +324,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <td colSpan={colsB} className="p-0 align-top border border-slate-600">
                          <table className="w-full">
                             <tbody>
-                                {sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)}/>)}
+                                {sideB.map(t => <TransactionRow key={t.id} transaction={t} className="bg-white/5" showTracking={hasTrackingData} isSelected={selectedIds?.has(t.id)} onSelect={() => onToggleSelection?.(t.id)} onDateClick={() => onDateClick?.(t)}/>)}
                             </tbody>
                         </table>
                     </td>
@@ -448,7 +460,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                   </td>
                   <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tA ? tA.row : ''}</td>
                   {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tA ? tA.tracking : ''}</td>}
-                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{tA ? formatDate(tA.date) : ''}</td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => tA && onDateClick?.(tA)} title="دبل کلیک برای بررسی">{tA ? formatDate(tA.date) : ''}</td>
                   <td 
                     className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
                     title={tA ? tA.description : ''}
@@ -468,7 +480,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                   >
                     {tB ? tB.description : ''}
                   </td>
-                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr">{tB ? formatDate(tB.date) : ''}</td>
+                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => tB && onDateClick?.(tB)} title="دبل کلیک برای بررسی">{tB ? formatDate(tB.date) : ''}</td>
                   {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tB ? tB.tracking : ''}</td>}
                   <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tB ? tB.row : ''}</td>
                   {/* Side B Checkbox */}

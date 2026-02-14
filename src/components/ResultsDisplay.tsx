@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import type { ReconciliationResult, Transaction, Match } from '../types';
 import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
+import { TimeWindowModal } from './TimeWindowModal';
 import { Spinner } from './Spinner';
 import { PERSIAN_MONTHS } from '../utils/dateConverter';
 
@@ -46,6 +47,11 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>(groupingMode);
   const [groupingInterval, setGroupingInterval] = useState<number>(1);
+  
+  // Time Window Modal State
+  const [timeWindowTarget, setTimeWindowTarget] = useState<Transaction | null>(null);
+  const [timeWindowCandidates, setTimeWindowCandidates] = useState<Transaction[]>([]);
+  const [timeWindowSides, setTimeWindowSides] = useState({ targetName: '', candidateName: '' });
   
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
@@ -154,6 +160,20 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
           const t = m.type === 'one-to-one' ? m.a : m.a[0];
           return t.monthIndex === selectedMonth;
       });
+  };
+
+  // Time Window Investigation Handler
+  const handleDateClick = (transaction: Transaction, sourceSide: 'A' | 'B') => {
+      setTimeWindowTarget(transaction);
+      if (sourceSide === 'A') {
+          // If clicked on A, show candidates from B
+          setTimeWindowCandidates(allRowsB);
+          setTimeWindowSides({ targetName: fileAName, candidateName: fileBName });
+      } else {
+          // If clicked on B, show candidates from A
+          setTimeWindowCandidates(allRowsA);
+          setTimeWindowSides({ targetName: fileBName, candidateName: fileAName });
+      }
   };
 
   // Selection Logic
@@ -513,6 +533,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
+              onDateClick={(t) => handleDateClick(t, 'A')} // Default to A for matched view click, though it's mirrored
             />
           )}
           {activeTab === 'unmatchedA' && (
@@ -526,6 +547,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
+              onDateClick={(t) => handleDateClick(t, 'A')}
             />
           )}
           {activeTab === 'unmatchedB' && (
@@ -539,6 +561,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
+              onDateClick={(t) => handleDateClick(t, 'B')}
             />
           )}
           {activeTab === 'unmatchedMirror' && (
@@ -554,6 +577,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 selectedIds={selectedRowIds}
                 onToggleSelection={handleToggleSelection}
                 onSelectAll={handleSelectAll}
+                onDateClick={(t) => handleDateClick(t, 'A')} // Simplified for mirror view
             />
           )}
           {activeTab === 'allA' && (
@@ -566,6 +590,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
+              onDateClick={(t) => handleDateClick(t, 'A')}
             />
           )}
           {activeTab === 'allB' && (
@@ -578,6 +603,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
+              onDateClick={(t) => handleDateClick(t, 'B')}
             />
           )}
         </div>
@@ -630,6 +656,18 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             defaultPartyAName={fileAName}
             defaultPartyBName={fileBName}
         />
+      )}
+      
+      {/* Time Window Investigation Modal */}
+      {timeWindowTarget && (
+          <TimeWindowModal
+              isOpen={!!timeWindowTarget}
+              onClose={() => setTimeWindowTarget(null)}
+              targetTransaction={timeWindowTarget}
+              candidates={timeWindowCandidates}
+              targetSideName={timeWindowSides.targetName}
+              candidateSideName={timeWindowSides.candidateName}
+          />
       )}
     </>
   );
