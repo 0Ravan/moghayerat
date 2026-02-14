@@ -26,7 +26,7 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
-  - **Dynamic Discrepancy Dashboard:** Located above month filters, this dashboard provides a real-time, dynamic breakdown of discrepancies (Debit A vs Credit B and vice versa) using user-defined account names. It reacts instantly to exclusion changes.
+  - **Quad-Comparative Matrix Dashboard:** Located above month filters, this new layout displays a 2-row matrix comparing Debit A vs Credit B and Credit A vs Debit B with precise numerical values, color-coded difference indicators, and directional context (e.g., "More in File A"). Replaces the previous text-based dashboard.
   - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Debits vs Credits using dynamic account names defined by the user (no hardcoded "Bank" or "Ledger").
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
     - **Green Badge:** Balanced (Zero Discrepancy).

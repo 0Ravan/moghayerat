@@ -338,46 +338,86 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             </div>
         </div>
         
-        {/* Dynamic Discrepancy Dashboard */}
-        <div className="w-full bg-[#1e293b]/50 border border-slate-700 rounded-xl p-4 mb-4 shadow-lg flex flex-col md:flex-row gap-4 dir-rtl text-right">
+        {/* Quad-Comparative Matrix Dashboard */}
+        <div className="flex flex-col gap-3 mb-6">
             
-            {/* Side 1: Debit A vs Credit B */}
-            <div className="w-full md:w-1/2 bg-[#0f172a] p-4 rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors">
-                <div className="text-slate-400 text-xs mb-2 font-bold flex items-center gap-2">
-                    <span className="w-2 h-2 bg-amber-400 rounded-full"></span>
-                    تحلیل بدهکار ({fileAName}) / بستانکار ({fileBName})
+            {/* Row 1: Debit A vs Credit B */}
+            <div className="bg-[#1e293b]/40 border border-slate-700 rounded-xl p-4 shadow-lg flex flex-col md:flex-row items-center justify-between gap-4 dir-rtl">
+                {/* Side A: Debit */}
+                <div className="flex-1 text-center bg-[#0f172a] p-3 rounded-lg border-r-4 border-cyan-500 w-full relative overflow-hidden group">
+                     <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors"></div>
+                     <div className="text-slate-400 text-xs mb-1 font-bold">بدهکار ({fileAName})</div>
+                     <div className="text-xl font-mono font-bold text-cyan-100">{currencyFormatter.format(dashboardStats.totalDebit1)}</div>
                 </div>
-                <div className={`text-lg font-mono font-bold mb-2 ${dashboardStats.diffSide1 < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {dashboardStats.diffSide1 < 1 ? '✅ تراز برقرار است' : `اختلاف: ${currencyFormatter.format(dashboardStats.diffSide1)}`}
-                </div>
-                <div className="text-[11px] text-slate-400 leading-relaxed">
-                    {dashboardStats.diffSide1 < 1 ? (
-                        "در این بخش هیچ مغایرتی وجود ندارد."
-                    ) : dashboardStats.totalDebit1 > dashboardStats.totalCredit2 ? (
-                        `گردش بدهکار "${fileAName}" بیشتر از گردش بستانکار "${fileBName}" است.`
-                    ) : (
-                        `گردش بستانکار "${fileBName}" بیشتر از گردش بدهکار "${fileAName}" است.`
+
+                {/* Middle: Diff */}
+                <div className="flex flex-col items-center justify-center px-2 min-w-[140px]">
+                    <div className="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">اختلاف تراز</div>
+                    <div className={`text-lg font-mono font-bold px-4 py-1 rounded-full shadow-inner ${dashboardStats.diffSide1 < 1 ? 'bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/50' : 'bg-rose-500/10 text-rose-400 ring-1 ring-rose-500/50'}`}>
+                        {currencyFormatter.format(dashboardStats.diffSide1)}
+                    </div>
+                    {dashboardStats.diffSide1 >= 1 && (
+                        <span className="text-[10px] text-slate-400 mt-2 flex items-center gap-1 bg-slate-800 px-2 py-0.5 rounded-full">
+                            {dashboardStats.totalDebit1 > dashboardStats.totalCredit2 ? (
+                                <>
+                                    <span>بیشتر در {fileAName}</span>
+                                    <span className="text-cyan-500">←</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="text-amber-500">→</span>
+                                    <span>بیشتر در {fileBName}</span>
+                                </>
+                            )}
+                        </span>
                     )}
+                </div>
+
+                {/* Side B: Credit */}
+                <div className="flex-1 text-center bg-[#0f172a] p-3 rounded-lg border-l-4 border-amber-500 w-full relative overflow-hidden group">
+                     <div className="absolute inset-0 bg-amber-500/5 group-hover:bg-amber-500/10 transition-colors"></div>
+                     <div className="text-slate-400 text-xs mb-1 font-bold">بستانکار ({fileBName})</div>
+                     <div className="text-xl font-mono font-bold text-amber-100">{currencyFormatter.format(dashboardStats.totalCredit2)}</div>
                 </div>
             </div>
 
-            {/* Side 2: Credit A vs Debit B */}
-            <div className="w-full md:w-1/2 bg-[#0f172a] p-4 rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors">
-                <div className="text-slate-400 text-xs mb-2 font-bold flex items-center gap-2">
-                    <span className="w-2 h-2 bg-sky-400 rounded-full"></span>
-                    تحلیل بستانکار ({fileAName}) / بدهکار ({fileBName})
+            {/* Row 2: Credit A vs Debit B */}
+            <div className="bg-[#1e293b]/40 border border-slate-700 rounded-xl p-4 shadow-lg flex flex-col md:flex-row items-center justify-between gap-4 dir-rtl">
+                {/* Side A: Credit */}
+                <div className="flex-1 text-center bg-[#0f172a] p-3 rounded-lg border-r-4 border-violet-500 w-full relative overflow-hidden group">
+                     <div className="absolute inset-0 bg-violet-500/5 group-hover:bg-violet-500/10 transition-colors"></div>
+                     <div className="text-slate-400 text-xs mb-1 font-bold">بستانکار ({fileAName})</div>
+                     <div className="text-xl font-mono font-bold text-violet-100">{currencyFormatter.format(dashboardStats.totalCredit1)}</div>
                 </div>
-                <div className={`text-lg font-mono font-bold mb-2 ${dashboardStats.diffSide2 < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {dashboardStats.diffSide2 < 1 ? '✅ تراز برقرار است' : `اختلاف: ${currencyFormatter.format(dashboardStats.diffSide2)}`}
-                </div>
-                <div className="text-[11px] text-slate-400 leading-relaxed">
-                    {dashboardStats.diffSide2 < 1 ? (
-                        "در این بخش هیچ مغایرتی وجود ندارد."
-                    ) : dashboardStats.totalCredit1 > dashboardStats.totalDebit2 ? (
-                        `گردش بستانکار "${fileAName}" بیشتر از گردش بدهکار "${fileBName}" است.`
-                    ) : (
-                        `گردش بدهکار "${fileBName}" بیشتر از گردش بستانکار "${fileAName}" است.`
+
+                {/* Middle: Diff */}
+                <div className="flex flex-col items-center justify-center px-2 min-w-[140px]">
+                    <div className="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">اختلاف تراز</div>
+                    <div className={`text-lg font-mono font-bold px-4 py-1 rounded-full shadow-inner ${dashboardStats.diffSide2 < 1 ? 'bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/50' : 'bg-rose-500/10 text-rose-400 ring-1 ring-rose-500/50'}`}>
+                        {currencyFormatter.format(dashboardStats.diffSide2)}
+                    </div>
+                    {dashboardStats.diffSide2 >= 1 && (
+                        <span className="text-[10px] text-slate-400 mt-2 flex items-center gap-1 bg-slate-800 px-2 py-0.5 rounded-full">
+                            {dashboardStats.totalCredit1 > dashboardStats.totalDebit2 ? (
+                                <>
+                                    <span>بیشتر در {fileAName}</span>
+                                    <span className="text-violet-500">←</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="text-pink-500">→</span>
+                                    <span>بیشتر در {fileBName}</span>
+                                </>
+                            )}
+                        </span>
                     )}
+                </div>
+
+                {/* Side B: Debit */}
+                <div className="flex-1 text-center bg-[#0f172a] p-3 rounded-lg border-l-4 border-pink-500 w-full relative overflow-hidden group">
+                     <div className="absolute inset-0 bg-pink-500/5 group-hover:bg-pink-500/10 transition-colors"></div>
+                     <div className="text-slate-400 text-xs mb-1 font-bold">بدهکار ({fileBName})</div>
+                     <div className="text-xl font-mono font-bold text-pink-100">{currencyFormatter.format(dashboardStats.totalDebit2)}</div>
                 </div>
             </div>
 
