@@ -351,7 +351,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <span className="text-cyan-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit1)}</span>
                     
                     {dashboardStats.totalDebit1 > dashboardStats.totalCredit2 && (
-                        <span className="bg-rose-500/10 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded border border-rose-500/20 animate-pulse whitespace-nowrap">
+                        <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
                             +{currencyFormatter.format(dashboardStats.diffSide1)} اختلاف
                         </span>
                     )}
@@ -363,7 +363,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 {/* Left: Credit B */}
                 <div className="flex items-center gap-3 flex-1 justify-end dir-ltr z-10">
                     {dashboardStats.totalCredit2 > dashboardStats.totalDebit1 && (
-                        <span className="bg-amber-500/10 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-500/20 animate-pulse whitespace-nowrap">
+                        <span className="bg-amber-500/20 text-amber-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-amber-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(251,191,36,0.15)]">
                            اختلاف {currencyFormatter.format(dashboardStats.diffSide1)}+
                         </span>
                     )}
@@ -382,7 +382,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <span className="text-violet-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit1)}</span>
                     
                     {dashboardStats.totalCredit1 > dashboardStats.totalDebit2 && (
-                        <span className="bg-rose-500/10 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded border border-rose-500/20 animate-pulse whitespace-nowrap">
+                        <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
                             +{currencyFormatter.format(dashboardStats.diffSide2)} اختلاف
                         </span>
                     )}
@@ -394,7 +394,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 {/* Left: Debit B */}
                 <div className="flex items-center gap-3 flex-1 justify-end dir-ltr z-10">
                     {dashboardStats.totalDebit2 > dashboardStats.totalCredit1 && (
-                        <span className="bg-pink-500/10 text-pink-400 text-[10px] font-bold px-2 py-0.5 rounded border border-pink-500/20 animate-pulse whitespace-nowrap">
+                        <span className="bg-pink-500/20 text-pink-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-pink-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(236,72,153,0.15)]">
                             اختلاف {currencyFormatter.format(dashboardStats.diffSide2)}+
                         </span>
                     )}

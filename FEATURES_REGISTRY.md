@@ -28,7 +28,7 @@ This file serves as the single source of truth for the application's capabilitie
 - **Data Grids (Transaction Tables):**
   - **Compact Inline Dashboard:** Replaced previous dashboards with a highly compact, 2-row layout.
     - Each row displays corresponding financial flows (Debit A vs Credit B, Credit A vs Debit B) in a single flex container.
-    - **Smart Difference Badges:** Discrepancy amounts are displayed as small, pulsing badges directly next to the larger amount, providing immediate visual context on which side has the excess.
+    - **Smart Difference Badges:** Discrepancy amounts are displayed as **large, extra-bold pulsing badges** directly next to the larger amount, providing immediate visual context on which side has the excess.
     - Eliminates the central difference column to save space.
   - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Debits vs Credits using dynamic account names defined by the user (no hardcoded "Bank" or "Ledger").
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
