@@ -5,7 +5,7 @@ import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { TimeWindowModal } from './TimeWindowModal';
 import { Spinner } from './Spinner';
-import { PERSIAN_MONTHS } from '../utils/dateConverter';
+import { PERSIAN_MONTHS, convertGregorianToJalali } from '../utils/dateConverter';
 
 declare global {
     interface Window {
@@ -30,6 +30,15 @@ interface ResultsDisplayProps {
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
+
+// Helper to format simplified date for dashboard
+const formatSimpleDate = (date: Date) => {
+    if(!date) return '';
+    try {
+        const { jy, jm, jd } = convertGregorianToJalali(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate());
+        return `${jy}/${jm}/${jd}`;
+    } catch { return ''; }
+};
 
 export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
     results, 
@@ -118,7 +127,16 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       const diffSide1 = Math.abs(totalDebit1 - totalCredit2);
       const diffSide2 = Math.abs(totalCredit1 - totalDebit2);
 
-      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2 };
+      // Date Range Calculation
+      const allDates = [...activeA, ...activeB].map(t => t.date.getTime());
+      let dateRangeString = '';
+      if (allDates.length > 0) {
+          const minDate = new Date(Math.min(...allDates));
+          const maxDate = new Date(Math.max(...allDates));
+          dateRangeString = `${formatSimpleDate(minDate)} تا ${formatSimpleDate(maxDate)}`;
+      }
+
+      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, dateRangeString };
   }, [effectiveAllA, effectiveAllB, selectedMonth]);
 
   // --- Detailed Stats Calculation with DYNAMIC LABELS ---
@@ -416,29 +434,35 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors pointer-events-none"></div>
                 
                 {/* Right: Debit A */}
-                <div className="flex items-center gap-3 flex-1 justify-start z-10">
-                    <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بدهکار):</span>
-                    <span className="text-cyan-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit1)}</span>
-                    
-                    {dashboardStats.totalDebit1 > dashboardStats.totalCredit2 && (
-                        <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
-                            +{currencyFormatter.format(dashboardStats.diffSide1)} اختلاف
-                        </span>
-                    )}
+                <div className="flex flex-col gap-1 items-start justify-center flex-1 z-10">
+                    <div className="flex items-center gap-3">
+                        <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بدهکار):</span>
+                        <span className="text-cyan-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit1)}</span>
+                        
+                        {dashboardStats.totalDebit1 > dashboardStats.totalCredit2 && (
+                            <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+                                +{currencyFormatter.format(dashboardStats.diffSide1)} اختلاف
+                            </span>
+                        )}
+                    </div>
+                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono mr-2">بازه: {dashboardStats.dateRangeString}</span>}
                 </div>
 
                 {/* Separator */}
-                <div className="w-px h-6 bg-slate-600 z-10"></div>
+                <div className="w-px h-8 bg-slate-600 z-10"></div>
 
                 {/* Left: Credit B */}
-                <div className="flex items-center gap-3 flex-1 justify-end dir-ltr z-10">
-                    {dashboardStats.totalCredit2 > dashboardStats.totalDebit1 && (
-                        <span className="bg-amber-500/20 text-amber-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-amber-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(251,191,36,0.15)]">
-                           اختلاف {currencyFormatter.format(dashboardStats.diffSide1)}+
-                        </span>
-                    )}
-                    <span className="text-amber-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit2)}</span>
-                    <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بستانکار)</span>
+                <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
+                    <div className="flex items-center gap-3">
+                        {dashboardStats.totalCredit2 > dashboardStats.totalDebit1 && (
+                            <span className="bg-amber-500/20 text-amber-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-amber-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(251,191,36,0.15)]">
+                            اختلاف {currencyFormatter.format(dashboardStats.diffSide1)}+
+                            </span>
+                        )}
+                        <span className="text-amber-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit2)}</span>
+                        <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بستانکار)</span>
+                    </div>
+                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono ml-2">Range: {dashboardStats.dateRangeString}</span>}
                 </div>
             </div>
 
@@ -447,29 +471,35 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                  <div className="absolute inset-0 bg-violet-500/5 group-hover:bg-violet-500/10 transition-colors pointer-events-none"></div>
 
                 {/* Right: Credit A */}
-                <div className="flex items-center gap-3 flex-1 justify-start z-10">
-                    <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بستانکار):</span>
-                    <span className="text-violet-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit1)}</span>
-                    
-                    {dashboardStats.totalCredit1 > dashboardStats.totalDebit2 && (
-                        <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
-                            +{currencyFormatter.format(dashboardStats.diffSide2)} اختلاف
-                        </span>
-                    )}
+                <div className="flex flex-col gap-1 items-start justify-center flex-1 z-10">
+                    <div className="flex items-center gap-3">
+                        <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بستانکار):</span>
+                        <span className="text-violet-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit1)}</span>
+                        
+                        {dashboardStats.totalCredit1 > dashboardStats.totalDebit2 && (
+                            <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+                                +{currencyFormatter.format(dashboardStats.diffSide2)} اختلاف
+                            </span>
+                        )}
+                    </div>
+                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono mr-2">بازه: {dashboardStats.dateRangeString}</span>}
                 </div>
 
                 {/* Separator */}
-                <div className="w-px h-6 bg-slate-600 z-10"></div>
+                <div className="w-px h-8 bg-slate-600 z-10"></div>
 
                 {/* Left: Debit B */}
-                <div className="flex items-center gap-3 flex-1 justify-end dir-ltr z-10">
-                    {dashboardStats.totalDebit2 > dashboardStats.totalCredit1 && (
-                        <span className="bg-pink-500/20 text-pink-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-pink-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(236,72,153,0.15)]">
-                            اختلاف {currencyFormatter.format(dashboardStats.diffSide2)}+
-                        </span>
-                    )}
-                    <span className="text-pink-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit2)}</span>
-                    <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بدهکار)</span>
+                <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
+                    <div className="flex items-center gap-3">
+                        {dashboardStats.totalDebit2 > dashboardStats.totalCredit1 && (
+                            <span className="bg-pink-500/20 text-pink-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-pink-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(236,72,153,0.15)]">
+                                اختلاف {currencyFormatter.format(dashboardStats.diffSide2)}+
+                            </span>
+                        )}
+                        <span className="text-pink-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit2)}</span>
+                        <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بدهکار)</span>
+                    </div>
+                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono ml-2">Range: {dashboardStats.dateRangeString}</span>}
                 </div>
             </div>
 

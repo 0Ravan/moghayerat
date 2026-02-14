@@ -231,6 +231,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   };
   
   const renderMatchedRow = (match: Match, index: number) => {
+    // ... (Matched Row logic same as before)
     const rowId = match.type === 'one-to-one' ? match.a.id + match.b.id : match.a[0].id + match.b[0].id;
     const isExpanded = expandedRows.has(rowId);
     
@@ -291,8 +292,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
     const sideB = match.b;
     const totalA = sideA.reduce((sum, t) => sum + (t.isExcluded ? 0 : (t.debit || t.credit)), 0);
     const totalB = sideB.reduce((sum, t) => sum + (t.isExcluded ? 0 : (t.debit || t.credit)), 0);
-    const colsA = hasTrackingData ? 7 : 6; // +1 for checkbox
-    const colsB = hasTrackingData ? 7 : 6; // +1 for checkbox
+    const colsA = hasTrackingData ? 7 : 6; 
+    const colsB = hasTrackingData ? 7 : 6; 
 
     return (
         <React.Fragment key={rowId}>
@@ -337,6 +338,185 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   const colCountA = hasTrackingData ? 7 : 6;
   const colCountB = hasTrackingData ? 7 : 6;
   const unmatchedColSpan = hasTrackingData ? 7 : 6;
+
+  // New function to render Time-Blocked Mirror Rows
+  const renderGroupedMirrorView = () => {
+      const allDataA = filteredUnmatched;
+      const allDataB = filteredUnmatchedB || [];
+      
+      if (allDataA.length === 0 && allDataB.length === 0) return null;
+
+      // 1. Determine Global Date Range
+      const dates = [...allDataA, ...allDataB].map(t => t.date.getTime()).filter(t => !isNaN(t));
+      if (dates.length === 0) return null;
+      
+      const minTime = Math.min(...dates);
+      const maxTime = Math.max(...dates);
+      const intervalMs = (groupingInterval || 1) * 24 * 60 * 60 * 1000;
+
+      // 2. Create Buckets
+      const bucketCount = Math.ceil((maxTime - minTime + 1) / intervalMs);
+      const buckets = [];
+
+      for(let i=0; i<bucketCount; i++) {
+          const start = minTime + (i * intervalMs);
+          const end = Math.min(start + intervalMs - 1, maxTime + (24*60*60*1000)); // Ensure we cover the full last day
+          
+          const groupA = allDataA.filter(t => {
+              const tTime = t.date.getTime();
+              return tTime >= start && tTime <= end;
+          });
+          const groupB = allDataB.filter(t => {
+              const tTime = t.date.getTime();
+              return tTime >= start && tTime <= end;
+          });
+
+          if(groupA.length === 0 && groupB.length === 0) continue;
+
+          // Calculate Totals excluding excluded items
+          const sumDebA = groupA.reduce((s,t) => s + (t.isExcluded ? 0 : t.debit), 0);
+          const sumCredA = groupA.reduce((s,t) => s + (t.isExcluded ? 0 : t.credit), 0);
+          const sumDebB = groupB.reduce((s,t) => s + (t.isExcluded ? 0 : t.debit), 0);
+          const sumCredB = groupB.reduce((s,t) => s + (t.isExcluded ? 0 : t.credit), 0);
+
+          // Discrepancy: (DebA - CredB) + (CredA - DebB)
+          // Ideally 0 if reconciled.
+          const diff1 = sumDebA - sumCredB;
+          const diff2 = sumCredA - sumDebB;
+          const totalDiscrepancy = Math.abs(diff1) + Math.abs(diff2);
+          const isBalanced = totalDiscrepancy < 1;
+
+          buckets.push({
+              start: new Date(start),
+              end: new Date(end),
+              countA: groupA.length,
+              countB: groupB.length,
+              sumDebA, sumCredA, sumDebB, sumCredB,
+              totalDiscrepancy,
+              isBalanced
+          });
+      }
+
+      // 3. Render Buckets
+      return buckets.map((bucket, idx) => {
+          const dateLabel = groupingInterval && groupingInterval > 1 
+            ? `${formatDate(bucket.start)} تا ${formatDate(bucket.end)}` 
+            : formatDate(bucket.start);
+
+          return (
+              <tr key={idx} className="bg-slate-800 border-b border-slate-700 hover:bg-slate-700 transition-colors">
+                  {/* Side A Summary */}
+                  <td colSpan={colCountA} className="p-2 border-l border-slate-600 relative overflow-hidden">
+                      <div className="flex items-center justify-between text-xs px-2">
+                          <span className="font-bold text-slate-300 bg-slate-900/50 px-2 py-1 rounded border border-slate-600">{dateLabel}</span>
+                          <div className="flex flex-col items-end gap-1">
+                              <span className="text-amber-400 font-mono">{bucket.sumDebA > 0 ? currencyFormatter.format(bucket.sumDebA) : '-'} <span className="text-[9px] text-slate-500">بدهکار</span></span>
+                              <span className="text-sky-400 font-mono">{bucket.sumCredA > 0 ? currencyFormatter.format(bucket.sumCredA) : '-'} <span className="text-[9px] text-slate-500">بستانکار</span></span>
+                          </div>
+                      </div>
+                      <div className="absolute bottom-0 left-0 h-0.5 bg-slate-600 w-full opacity-30"></div>
+                  </td>
+
+                  {/* Divider */}
+                  <td className="w-px bg-cyan-500/50 p-0 relative">
+                      {/* Vertical text or indicator could go here */}
+                  </td>
+
+                  {/* Side B Summary & Discrepancy */}
+                  <td colSpan={colCountB} className="p-2 border-r border-slate-600 relative">
+                      <div className="flex items-center justify-between text-xs px-2 dir-ltr">
+                           <div className="flex flex-col items-start gap-1">
+                              <span className="text-sky-400 font-mono">{bucket.sumCredB > 0 ? currencyFormatter.format(bucket.sumCredB) : '-'} <span className="text-[9px] text-slate-500">Cr</span></span>
+                              <span className="text-amber-400 font-mono">{bucket.sumDebB > 0 ? currencyFormatter.format(bucket.sumDebB) : '-'} <span className="text-[9px] text-slate-500">Dr</span></span>
+                          </div>
+                          
+                          {/* Discrepancy Badge */}
+                          <div className="flex items-center">
+                              {bucket.isBalanced ? (
+                                  <span className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]">
+                                      <span className="font-bold text-[10px]">تراز ✓</span>
+                                  </span>
+                              ) : (
+                                  <span className="flex items-center gap-2 bg-rose-500/10 text-rose-400 px-3 py-1 rounded-full border border-rose-500/30 animate-pulse shadow-[0_0_15px_rgba(244,63,94,0.1)]">
+                                      <span className="font-mono font-bold text-sm">{currencyFormatter.format(Math.round(bucket.totalDiscrepancy))}</span>
+                                      <span className="text-[9px]">اختلاف</span>
+                                  </span>
+                              )}
+                          </div>
+                      </div>
+                  </td>
+              </tr>
+          );
+      });
+  };
+
+  const renderMirrorView = () => {
+    const listA = filteredUnmatched.map(t => ({ ...t, source: 'A' as const }));
+    const listB = filteredUnmatchedB.map(t => ({ ...t, source: 'B' as const }));
+    const combined = [...listA, ...listB].sort((a, b) => a.date.getTime() - b.date.getTime());
+
+    if (combined.length === 0) return null;
+
+    return combined.map((t, idx) => {
+        const isA = t.source === 'A';
+        // Checkbox logic
+        const isSelected = selectedIds?.has(t.id);
+        const handleSelect = () => onToggleSelection?.(t.id);
+        const handleDate = () => onDateClick?.(t, isA ? 'A' : 'B');
+        
+        return (
+           <tr key={t.id} className="bg-slate-800 border-b border-slate-700 hover:bg-slate-700 transition-colors">
+              {/* Side A */}
+              {isA ? (
+                  <>
+                      <td className="p-2 border border-slate-600 text-center w-8"><input type="checkbox" checked={isSelected || false} onChange={handleSelect} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/></td>
+                      <td className={`p-2 text-sm border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{t.row}</td>
+                      {hasTrackingData && <td className="p-2 text-sm border border-slate-600 text-center">{t.tracking || ''}</td>}
+                      <td className={`p-2 text-sm border border-slate-600 text-center cursor-pointer ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} onClick={handleDate}>{formatDate(t.date)}</td>
+                      <td className={`p-2 text-sm border border-slate-600 text-right truncate max-w-[200px] ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`} title={t.description}>{t.description}</td>
+                      <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-600' : 'text-amber-400'}`}>{t.debit > 0 ? currencyFormatter.format(t.debit) : '-'}</td>
+                      <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-600' : 'text-sky-400'}`}>{t.credit > 0 ? currencyFormatter.format(t.credit) : '-'}</td>
+                  </>
+              ) : (
+                  <>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      {hasTrackingData && <td className="p-2 border border-slate-600 bg-slate-900/30"></td>}
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                  </>
+              )}
+
+              <td className="w-px bg-cyan-500/50 border border-slate-600"></td>
+
+              {/* Side B */}
+              {!isA ? (
+                  <>
+                      <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-600' : 'text-sky-400'}`}>{t.credit > 0 ? currencyFormatter.format(t.credit) : '-'}</td>
+                      <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-600' : 'text-amber-400'}`}>{t.debit > 0 ? currencyFormatter.format(t.debit) : '-'}</td>
+                      <td className={`p-2 text-sm border border-slate-600 text-right truncate max-w-[200px] ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`} title={t.description}>{t.description}</td>
+                      <td className={`p-2 text-sm border border-slate-600 text-center cursor-pointer ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} onClick={handleDate}>{formatDate(t.date)}</td>
+                      {hasTrackingData && <td className="p-2 text-sm border border-slate-600 text-center">{t.tracking || ''}</td>}
+                      <td className={`p-2 text-sm border border-slate-600 text-center ${t.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{t.row}</td>
+                      <td className="p-2 border border-slate-600 text-center w-8"><input type="checkbox" checked={isSelected || false} onChange={handleSelect} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/></td>
+                  </>
+              ) : (
+                  <>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      {hasTrackingData && <td className="p-2 border border-slate-600 bg-slate-900/30"></td>}
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                      <td className="p-2 border border-slate-600 bg-slate-900/30"></td>
+                  </>
+              )}
+           </tr>
+        );
+    });
+};
 
   const renderGroupedUnmatched = () => {
       const dataToRender = filteredUnmatched;
@@ -444,54 +624,6 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
           );
       });
   };
-
-  const renderMirrorView = () => {
-      const maxRows = Math.max(filteredUnmatched.length, filteredUnmatchedB?.length || 0);
-      const rows = [];
-      for(let i=0; i<maxRows; i++) {
-          const tA = filteredUnmatched[i];
-          const tB = filteredUnmatchedB ? filteredUnmatchedB[i] : undefined;
-          const rowClass = i % 2 === 0 ? 'bg-slate-900' : 'bg-slate-800';
-          rows.push(
-              <tr key={i} className={rowClass}>
-                  {/* Side A Checkbox */}
-                  <td className="p-2 border border-slate-600 text-center w-8">
-                    {tA && <input type="checkbox" checked={selectedIds?.has(tA.id) || false} onChange={() => onToggleSelection?.(tA.id)} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/>}
-                  </td>
-                  <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tA ? tA.row : ''}</td>
-                  {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tA ? tA.tracking : ''}</td>}
-                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => tA && onDateClick?.(tA, 'A')} title="دبل کلیک برای بررسی">{tA ? formatDate(tA.date) : ''}</td>
-                  <td 
-                    className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${tA?.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
-                    title={tA ? tA.description : ''}
-                  >
-                    {tA ? tA.description : ''}
-                  </td>
-                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{tA && tA.debit > 0 ? currencyFormatter.format(tA.debit) : ''}</td>
-                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tA?.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{tA && tA.credit > 0 ? currencyFormatter.format(tA.credit) : ''}</td>
-                  
-                  <td className="w-px bg-cyan-500/50 border border-slate-600"></td>
-                  
-                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-600' : 'text-sky-400 bg-sky-500/5'}`}>{tB && tB.credit > 0 ? currencyFormatter.format(tB.credit) : ''}</td>
-                  <td className={`p-2 text-sm font-mono font-bold border border-slate-600 text-center whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-600' : 'text-amber-400 bg-amber-500/5'}`}>{tB && tB.debit > 0 ? currencyFormatter.format(tB.debit) : ''}</td>
-                  <td 
-                    className={`p-2 text-sm border border-slate-600 text-right font-bold w-[300px] min-w-[300px] max-w-[300px] truncate ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-200'}`}
-                    title={tB ? tB.description : ''}
-                  >
-                    {tB ? tB.description : ''}
-                  </td>
-                  <td className={`p-2 text-sm border border-slate-600 text-center whitespace-nowrap font-bold w-auto cursor-pointer hover:bg-cyan-900/50 hover:text-cyan-300 transition-colors ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-300'}`} dir="ltr" onDoubleClick={() => tB && onDateClick?.(tB, 'B')} title="دبل کلیک برای بررسی">{tB ? formatDate(tB.date) : ''}</td>
-                  {hasTrackingData && <td className="p-2 text-sm text-slate-400 border border-slate-600 text-center font-bold whitespace-nowrap w-auto">{tB ? tB.tracking : ''}</td>}
-                  <td className={`p-2 text-sm border border-slate-600 text-center font-bold whitespace-nowrap w-auto ${tB?.isExcluded ? 'line-through text-slate-500' : 'text-slate-400'}`}>{tB ? tB.row : ''}</td>
-                  {/* Side B Checkbox */}
-                  <td className="p-2 border border-slate-600 text-center w-8">
-                    {tB && <input type="checkbox" checked={selectedIds?.has(tB.id) || false} onChange={() => onToggleSelection?.(tB.id)} className="w-4 h-4 rounded border-slate-500 bg-slate-800 text-cyan-500 cursor-pointer"/>}
-                  </td>
-              </tr>
-          );
-      }
-      return rows;
-  }
 
   const isMatchedOrMirror = !isUnmatched || isMirrorView;
 
@@ -615,7 +747,11 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
             </thead>
             
             <tbody>
-              {isMirrorView ? renderMirrorView() : (
+              {isMirrorView ? (
+                  groupingMode === 'daily' && (groupingInterval || 1) >= 1 
+                    ? renderGroupedMirrorView() 
+                    : renderMirrorView()
+              ) : (
                   isUnmatched ? (
                       groupingMode === 'daily' ? renderGroupedUnmatched() : filteredUnmatched.map(renderUnmatchedRow)
                   ) : (

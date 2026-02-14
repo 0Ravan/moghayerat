@@ -113,11 +113,11 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
                     <div className="mt-4 flex items-center gap-3 bg-slate-900/50 p-2 rounded-lg border border-slate-700 w-fit">
                         <span className="text-xs text-slate-300 font-bold">بازه جستجو:</span>
                         <div className="flex items-center gap-2">
-                            <button onClick={() => setToleranceDays(Math.max(1, toleranceDays - 1))} className="w-6 h-6 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white">-</button>
+                            <button onClick={() => setToleranceDays(Math.max(0, toleranceDays - 1))} className="w-6 h-6 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white">-</button>
                             <span className="text-sm font-mono text-cyan-400 w-6 text-center">{toleranceDays}</span>
                             <button onClick={() => setToleranceDays(toleranceDays + 1)} className="w-6 h-6 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white">+</button>
                         </div>
-                        <span className="text-xs text-slate-400">روز قبل و بعد</span>
+                        <span className="text-xs text-slate-400">روز قبل و بعد (۰ = همان روز)</span>
                     </div>
                 </div>
 
