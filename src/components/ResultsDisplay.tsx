@@ -568,7 +568,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
-              onDateClick={(t) => handleDateClick(t, 'A')} // Default to A for matched view click, though it's mirrored
+              onDateClick={(t, side) => handleDateClick(t, side || 'A')} // Default to A for matched view click, though it's mirrored
             />
           )}
           {activeTab === 'unmatchedA' && (
@@ -612,7 +612,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 selectedIds={selectedRowIds}
                 onToggleSelection={handleToggleSelection}
                 onSelectAll={handleSelectAll}
-                onDateClick={(t) => handleDateClick(t, 'A')} // Simplified for mirror view
+                onDateClick={(t, side) => handleDateClick(t, side || 'A')} // Simplified for mirror view
             />
           )}
           {activeTab === 'allA' && (
