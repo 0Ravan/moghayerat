@@ -54,8 +54,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>(groupingMode);
-  const [groupingInterval, setGroupingInterval] = useState<number>(1);
+  const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>('monthly'); // Default to Monthly (Normal)
+  const [groupingInterval, setGroupingInterval] = useState<number>(5); // Default interval 5 for better grouping exp
   
   // Time Window Modal State
   const [timeWindowTarget, setTimeWindowTarget] = useState<Transaction | null>(null);
@@ -65,8 +65,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
 
+  // Sync prop grouping mode only if it changes explicitly, but default to monthly locally
   useEffect(() => {
-      setLocalGroupingMode(groupingMode);
+      if (groupingMode) setLocalGroupingMode(groupingMode);
   }, [groupingMode]);
 
   useEffect(() => {
@@ -107,7 +108,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     return Array.from(months).sort((a, b) => a - b);
   }, [effectiveAllA, effectiveAllB]);
 
-  // --- Dashboard Stats Calculation ---
+  // --- Dashboard Stats & Smart Range Calculation ---
   const dashboardStats = useMemo(() => {
       const filterFn = (t: Transaction) => {
           if (t.isExcluded) return false;
@@ -127,16 +128,59 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       const diffSide1 = Math.abs(totalDebit1 - totalCredit2);
       const diffSide2 = Math.abs(totalCredit1 - totalDebit2);
 
-      // Date Range Calculation
-      const allDates = [...activeA, ...activeB].map(t => t.date.getTime());
-      let dateRangeString = '';
-      if (allDates.length > 0) {
-          const minDate = new Date(Math.min(...allDates));
-          const maxDate = new Date(Math.max(...allDates));
-          dateRangeString = `${formatSimpleDate(minDate)} تا ${formatSimpleDate(maxDate)}`;
+      // --- Smart Discrepancy Range Logic ---
+      const dateMap = new Map<number, { da: number, ca: number, db: number, cb: number }>();
+      
+      // Helper to aggregate daily sums
+      const aggregate = (list: Transaction[], type: 'A' | 'B') => {
+          list.forEach(t => {
+              const d = new Date(t.date);
+              d.setHours(0,0,0,0);
+              const time = d.getTime();
+              
+              if (!dateMap.has(time)) dateMap.set(time, { da: 0, ca: 0, db: 0, cb: 0 });
+              const entry = dateMap.get(time)!;
+              
+              if (type === 'A') {
+                  entry.da += t.debit;
+                  entry.ca += t.credit;
+              } else {
+                  entry.db += t.debit;
+                  entry.cb += t.credit;
+              }
+          });
+      };
+
+      aggregate(activeA, 'A');
+      aggregate(activeB, 'B');
+
+      let minErrDate: number | null = null;
+      let maxErrDate: number | null = null;
+      let hasError = false;
+
+      // Find first and last date with actual discrepancy
+      dateMap.forEach((val, date) => {
+          // Cross Comparison: Debit A vs Credit B | Credit A vs Debit B
+          const d1 = Math.abs(val.da - val.cb);
+          const d2 = Math.abs(val.ca - val.db);
+          
+          if (d1 > 1 || d2 > 1) { // Tolerance of 1 unit
+              hasError = true;
+              if (minErrDate === null || date < minErrDate) minErrDate = date;
+              if (maxErrDate === null || date > maxErrDate) maxErrDate = date;
+          }
+      });
+
+      let dateRangeString = "تراز در کل دوره برقرار است";
+      if (hasError && minErrDate !== null && maxErrDate !== null) {
+          const startStr = formatSimpleDate(new Date(minErrDate));
+          const endStr = formatSimpleDate(new Date(maxErrDate));
+          dateRangeString = `بازه وقوع اختلاف: از ${startStr} تا ${endStr}`;
+      } else if (activeA.length === 0 && activeB.length === 0) {
+          dateRangeString = "هیچ تراکنشی یافت نشد";
       }
 
-      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, dateRangeString };
+      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, dateRangeString, hasError };
   }, [effectiveAllA, effectiveAllB, selectedMonth]);
 
   // --- Detailed Stats Calculation with DYNAMIC LABELS ---
@@ -185,7 +229,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       setTimeWindowTarget(transaction);
       if (sourceSide === 'A') {
           // If clicked on A, show candidates from B
-          // We use effectiveAllB to ensure we have the latest 'isExcluded' status
           setTimeWindowCandidates(effectiveAllB);
           setTimeWindowSides({ targetName: fileAName, candidateName: fileBName });
       } else {
@@ -197,16 +240,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   // Single Transaction Toggle Handler (For TimeWindowModal)
   const handleTransactionToggle = (transactionId: string) => {
-      // 1. Update the local modal state immediately for UI responsiveness
       setTimeWindowCandidates(prev => prev.map(t => 
           t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t
       ));
 
-      // 2. Helper to toggle in a list
       const toggleList = (list: Transaction[]) => 
           list.map(t => t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t);
 
-      // 3. Update the global results
       const newResults = {
           ...results,
           unmatchedA: toggleList(results.unmatchedA),
@@ -238,7 +278,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   };
 
   const handleSelectAll = (ids: string[]) => {
-      // If all are selected, deselect all. Else select all.
       const allSelected = ids.every(id => selectedRowIds.has(id));
       const newSet = new Set(selectedRowIds);
       
@@ -303,7 +342,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }`;
 
   const handleExportToExcel = () => {
-    // ... (Export logic maintained)
+    // ... (Export logic unchanged)
     const XLSX = window.XLSX;
     if (!XLSX) { alert('کتابخانه اکسل بارگذاری نشده است.'); return; }
     const wb = XLSX.utils.book_new();
@@ -445,7 +484,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             </span>
                         )}
                     </div>
-                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono mr-2">بازه: {dashboardStats.dateRangeString}</span>}
+                    {/* Smart Range Display */}
+                    <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        {dashboardStats.dateRangeString}
+                    </span>
                 </div>
 
                 {/* Separator */}
@@ -462,7 +504,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         <span className="text-amber-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit2)}</span>
                         <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بستانکار)</span>
                     </div>
-                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono ml-2">Range: {dashboardStats.dateRangeString}</span>}
                 </div>
             </div>
 
@@ -482,7 +523,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             </span>
                         )}
                     </div>
-                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono mr-2">بازه: {dashboardStats.dateRangeString}</span>}
+                    {/* Smart Range Display */}
+                    <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        {dashboardStats.dateRangeString}
+                    </span>
                 </div>
 
                 {/* Separator */}
@@ -499,7 +543,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         <span className="text-pink-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit2)}</span>
                         <span className="text-slate-400 text-xs font-bold whitespace-nowrap">:{fileBName} (بدهکار)</span>
                     </div>
-                    {dashboardStats.dateRangeString && <span className="text-[9px] text-slate-500 font-mono ml-2">Range: {dashboardStats.dateRangeString}</span>}
                 </div>
             </div>
 
@@ -642,7 +685,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 selectedIds={selectedRowIds}
                 onToggleSelection={handleToggleSelection}
                 onSelectAll={handleSelectAll}
-                onDateClick={(t, side) => handleDateClick(t, side || 'A')} // Simplified for mirror view
+                onDateClick={(t, side) => handleDateClick(t, side || 'A')} 
             />
           )}
           {activeTab === 'allA' && (

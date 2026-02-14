@@ -30,6 +30,7 @@ This file serves as the single source of truth for the application's capabilitie
   - **Compact Inline Dashboard:** Replaced previous dashboards with a highly compact, 2-row layout.
     - Each row displays corresponding financial flows (Debit A vs Credit B, Credit A vs Debit B) in a single flex container.
     - **Smart Difference Badges:** Discrepancy amounts are displayed as **large, extra-bold pulsing badges** directly next to the larger amount, providing immediate visual context on which side has the excess.
+    - **Smart Discrepancy Range:** Displays the exact date range (Start to End) where discrepancies occur. If balanced, displays "Balanced for the entire period".
     - Eliminates the central difference column to save space.
   - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Debits vs Credits using dynamic account names defined by the user (no hardcoded "Bank" or "Ledger").
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
@@ -42,7 +43,7 @@ This file serves as the single source of truth for the application's capabilitie
   - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability (except Description which is right-aligned).
   - **Filtering:** Per-column text/numeric filters.
-  - **Grouping Modes:** Toggle between 'Monthly' and 'Daily' views for unmatched items.
+  - **Grouping Modes:** Toggle between 'Monthly' (Normal List) and 'Daily' (Grouped Blocks) views for unmatched items. Mirror View defaults to Normal List unless specifically grouped.
   - **Mirror View:** Side-by-side comparison of unmatched items from both files in a single view.
   - **Expandable Rows:** Grouped matches expand to show constituent transactions.
 - **Feedback:** Loading spinners, success indicators, and interactive guide overlays.
@@ -84,4 +85,4 @@ This file serves as the single source of truth for the application's capabilitie
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 
 ---
-*Last Updated: 2024-05-28*
+*Last Updated: Fixed default view and smart discrepancy range*

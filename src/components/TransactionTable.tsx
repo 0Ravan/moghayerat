@@ -748,7 +748,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
             
             <tbody>
               {isMirrorView ? (
-                  groupingMode === 'daily' && (groupingInterval || 1) >= 1 
+                  // FIXED: Ensure normal list is default unless daily grouping is selected with groupingInterval > 1
+                  groupingMode === 'daily' && (groupingInterval || 1) > 1 
                     ? renderGroupedMirrorView() 
                     : renderMirrorView()
               ) : (
