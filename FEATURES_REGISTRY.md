@@ -17,6 +17,7 @@ This file serves as the single source of truth for the application's capabilitie
     - *Direct Match:* Debit matches Debit, Credit matches Credit.
   - **Advanced Sum Matching:** Recursively finds groups of transactions (One-to-Many, Many-to-One, Many-to-Many) that sum up to a target transaction.
   - **Calculation Exclusion:** Users can select transactions to exclude from all calculations (Totals, Reconciliation, Print). Excluded items are visually dimmed and strikethrough.
+  - **Advanced Cross-Check Modal:** Double-clicking a transaction's date opens a modal showing transactions from the *opposing* file within a customizable date range (default 3 days). This modal lists *all* transactions (no amount filtering) to spot typos. Users can toggle exclusion status directly from this modal, immediately updating the dashboard.
 - **Constraints & Filters:**
   - **Date Window:** Optional fuzzy matching within N days tolerance.
   - **Tracking Code:** Optional strict matching capability for reference numbers.

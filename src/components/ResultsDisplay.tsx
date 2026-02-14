@@ -167,13 +167,48 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       setTimeWindowTarget(transaction);
       if (sourceSide === 'A') {
           // If clicked on A, show candidates from B
-          setTimeWindowCandidates(allRowsB);
+          // We use effectiveAllB to ensure we have the latest 'isExcluded' status
+          setTimeWindowCandidates(effectiveAllB);
           setTimeWindowSides({ targetName: fileAName, candidateName: fileBName });
       } else {
           // If clicked on B, show candidates from A
-          setTimeWindowCandidates(allRowsA);
+          setTimeWindowCandidates(effectiveAllA);
           setTimeWindowSides({ targetName: fileBName, candidateName: fileAName });
       }
+  };
+
+  // Single Transaction Toggle Handler (For TimeWindowModal)
+  const handleTransactionToggle = (transactionId: string) => {
+      // 1. Update the local modal state immediately for UI responsiveness
+      setTimeWindowCandidates(prev => prev.map(t => 
+          t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t
+      ));
+
+      // 2. Helper to toggle in a list
+      const toggleList = (list: Transaction[]) => 
+          list.map(t => t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t);
+
+      // 3. Update the global results
+      const newResults = {
+          ...results,
+          unmatchedA: toggleList(results.unmatchedA),
+          unmatchedB: toggleList(results.unmatchedB),
+          matched: results.matched.map(m => {
+              if (m.type === 'one-to-one') {
+                  const updatedA = m.a.id === transactionId ? { ...m.a, isExcluded: !m.a.isExcluded } : m.a;
+                  const updatedB = m.b.id === transactionId ? { ...m.b, isExcluded: !m.b.isExcluded } : m.b;
+                  return { ...m, a: updatedA, b: updatedB };
+              } else {
+                  return {
+                      ...m,
+                      a: toggleList(m.a),
+                      b: toggleList(m.b)
+                  };
+              }
+          }) as Match[]
+      };
+
+      onUpdateResults(newResults);
   };
 
   // Selection Logic
@@ -667,6 +702,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               candidates={timeWindowCandidates}
               targetSideName={timeWindowSides.targetName}
               candidateSideName={timeWindowSides.candidateName}
+              onToggleExclude={handleTransactionToggle}
           />
       )}
     </>

@@ -10,6 +10,7 @@ interface TimeWindowModalProps {
   candidates: Transaction[]; // The ENTIRE list from the other side
   targetSideName: string; // Name of the file containing the target
   candidateSideName: string; // Name of the file being searched
+  onToggleExclude: (id: string) => void;
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
@@ -35,7 +36,8 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
     targetTransaction,
     candidates,
     targetSideName,
-    candidateSideName
+    candidateSideName,
+    onToggleExclude
 }) => {
     const [toleranceDays, setToleranceDays] = useState<number>(3);
 
@@ -124,6 +126,7 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
                     <table className="w-full text-right border-collapse">
                         <thead className="bg-slate-800 text-slate-300 sticky top-0 shadow-lg z-10 text-xs">
                             <tr>
+                                <th className="p-3 text-center border-b border-slate-700 w-10">حذف</th>
                                 <th className="p-3 text-center border-b border-slate-700 w-24">تاریخ</th>
                                 <th className="p-3 text-right border-b border-slate-700">شرح در {candidateSideName}</th>
                                 <th className="p-3 text-center border-b border-slate-700 w-32 text-amber-400">بدهکار</th>
@@ -137,29 +140,40 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
                                     return (
                                         <tr 
                                             key={t.id} 
-                                            className={`border-b border-slate-800/50 transition-colors ${
-                                                match 
-                                                    ? 'bg-yellow-500/20 hover:bg-yellow-500/30' 
-                                                    : 'hover:bg-slate-800'
+                                            className={`border-b border-slate-800/50 transition-all duration-200 ${
+                                                t.isExcluded ? 'opacity-40 bg-slate-950 grayscale' : (
+                                                    match 
+                                                        ? 'bg-yellow-500/20 hover:bg-yellow-500/30' 
+                                                        : 'hover:bg-slate-800'
+                                                )
                                             }`}
                                         >
-                                            <td className="p-3 text-center text-slate-300 font-mono whitespace-nowrap border-l border-slate-800">
+                                            <td className="p-3 text-center border-l border-slate-800">
+                                                <input 
+                                                    type="checkbox" 
+                                                    checked={t.isExcluded || false} 
+                                                    onChange={() => onToggleExclude(t.id)}
+                                                    className="w-4 h-4 rounded border-slate-500 bg-slate-900 text-rose-500 focus:ring-offset-slate-900 cursor-pointer accent-rose-500"
+                                                    title={t.isExcluded ? "بازگرداندن به محاسبات" : "خروج از محاسبات"}
+                                                />
+                                            </td>
+                                            <td className={`p-3 text-center text-slate-300 font-mono whitespace-nowrap border-l border-slate-800 ${t.isExcluded ? 'line-through' : ''}`}>
                                                 {formatDate(t.date)}
                                             </td>
-                                            <td className="p-3 text-slate-200 border-l border-slate-800 relative">
+                                            <td className={`p-3 text-slate-200 border-l border-slate-800 relative ${t.isExcluded ? 'line-through' : ''}`}>
                                                 <div className="flex items-center justify-between gap-2">
                                                     <span className="truncate max-w-[300px]" title={t.description}>{t.description}</span>
-                                                    {match && (
+                                                    {match && !t.isExcluded && (
                                                         <span className="flex items-center gap-1 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg shadow-yellow-500/20 animate-pulse whitespace-nowrap">
                                                             🎯 تطبیق مبلغ
                                                         </span>
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className={`p-3 text-center font-mono font-bold border-l border-slate-800 ${match && t.debit > 0 ? 'text-yellow-400' : 'text-amber-400/70'}`}>
+                                            <td className={`p-3 text-center font-mono font-bold border-l border-slate-800 ${t.isExcluded ? 'line-through text-slate-500' : (match && t.debit > 0 ? 'text-yellow-400' : 'text-amber-400/70')}`}>
                                                 {t.debit > 0 ? currencyFormatter.format(t.debit) : '-'}
                                             </td>
-                                            <td className={`p-3 text-center font-mono font-bold ${match && t.credit > 0 ? 'text-yellow-400' : 'text-sky-400/70'}`}>
+                                            <td className={`p-3 text-center font-mono font-bold ${t.isExcluded ? 'line-through text-slate-500' : (match && t.credit > 0 ? 'text-yellow-400' : 'text-sky-400/70')}`}>
                                                 {t.credit > 0 ? currencyFormatter.format(t.credit) : '-'}
                                             </td>
                                         </tr>
@@ -167,7 +181,7 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
                                 })
                             ) : (
                                 <tr>
-                                    <td colSpan={4} className="p-10 text-center text-slate-500">
+                                    <td colSpan={5} className="p-10 text-center text-slate-500">
                                         <p className="text-lg font-bold mb-2">تراکنشی یافت نشد</p>
                                         <p className="text-xs">بازه جستجو را افزایش دهید</p>
                                     </td>
@@ -180,7 +194,10 @@ export const TimeWindowModal: React.FC<TimeWindowModalProps> = ({
                 {/* Footer Status */}
                 <div className="bg-slate-800 p-2 border-t border-slate-700 flex justify-between items-center text-[10px] text-slate-400 px-4">
                     <span>تعداد یافته‌ها: {filteredList.length}</span>
-                    <span>* رنگ زرد نشان‌دهنده تطابق مبلغ است.</span>
+                    <div className="flex gap-4">
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500"></span>تطابق مبلغ</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500 opacity-50"></span>خارج از محاسبات</span>
+                    </div>
                 </div>
             </div>
         </div>
