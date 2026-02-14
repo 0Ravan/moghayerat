@@ -45,6 +45,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>(groupingMode);
+  const [groupingInterval, setGroupingInterval] = useState<number>(1);
   
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
@@ -311,8 +312,22 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         onClick={() => setLocalGroupingMode('daily')}
                         className={`px-3 py-1 text-xs rounded transition-colors ${localGroupingMode === 'daily' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-white'}`}
                     >
-                        روزانه
+                        گروه‌بندی
                     </button>
+                    {localGroupingMode === 'daily' && (
+                        <div className="flex items-center gap-2 mr-2 border-r border-slate-600 pr-2 animate-in fade-in slide-in-from-right-4">
+                            <span className="text-[10px] text-slate-400">بازه:</span>
+                            <input 
+                                type="number" 
+                                min="1" 
+                                max="30" 
+                                value={groupingInterval} 
+                                onChange={(e) => setGroupingInterval(Math.max(1, Math.min(30, parseInt(e.target.value) || 1)))}
+                                className="w-12 bg-[#0f172a] border border-slate-600 rounded px-1 py-0.5 text-center text-xs text-white focus:border-cyan-500 outline-none"
+                            />
+                            <span className="text-[10px] text-slate-400">روز</span>
+                        </div>
+                    )}
                 </div>
 
                 <button
@@ -494,6 +509,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               fileAName={fileAName}
               fileBName={fileBName}
               groupingMode={localGroupingMode}
+              groupingInterval={groupingInterval}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
@@ -506,6 +522,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileAName}`}
               groupingMode={localGroupingMode}
+              groupingInterval={groupingInterval}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
@@ -518,6 +535,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileBName}`}
               groupingMode={localGroupingMode}
+              groupingInterval={groupingInterval}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
@@ -532,6 +550,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 fileAName={fileAName}
                 fileBName={fileBName}
                 groupingMode={localGroupingMode}
+                groupingInterval={groupingInterval}
                 selectedIds={selectedRowIds}
                 onToggleSelection={handleToggleSelection}
                 onSelectAll={handleSelectAll}
@@ -543,6 +562,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={`کل گردش: ${fileAName}`}
               groupingMode={localGroupingMode}
+              groupingInterval={groupingInterval}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
@@ -554,6 +574,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isUnmatched
               tableName={`کل گردش: ${fileBName}`}
               groupingMode={localGroupingMode}
+              groupingInterval={groupingInterval}
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}

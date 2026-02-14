@@ -15,6 +15,7 @@ interface TransactionTableProps {
   potentialMatches?: Transaction[];
   getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<any>;
   groupingMode?: 'monthly' | 'daily';
+  groupingInterval?: number; // New prop for interval days
   // New props for selection and exclusion
   selectedIds?: Set<string>;
   onToggleSelection?: (id: string, multi?: boolean) => void;
@@ -79,6 +80,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   fileAName,
   fileBName,
   groupingMode = 'monthly',
+  groupingInterval = 1,
   selectedIds = new Set(),
   onToggleSelection,
   onSelectAll,
@@ -326,51 +328,79 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
 
   const renderGroupedUnmatched = () => {
       const dataToRender = filteredUnmatched;
-      if (!dataToRender) return null;
-      const groups: Record<string, Transaction[]> = {};
-      const dateKeys: string[] = [];
-      dataToRender.forEach(t => {
-          const key = t.originalDate;
-          if (!groups[key]) { groups[key] = []; dateKeys.push(key); }
-          groups[key].push(t);
+      if (!dataToRender || dataToRender.length === 0) return null;
+
+      // 1. Sort data by date
+      const sortedData = [...dataToRender].sort((a, b) => a.date.getTime() - b.date.getTime());
+      
+      // 2. Determine global start date (minimum date)
+      const minDate = sortedData[0].date;
+      const minTime = minDate.getTime();
+      const intervalMs = (groupingInterval || 1) * 24 * 60 * 60 * 1000;
+
+      // 3. Bucket Transactions
+      const buckets: Record<string, { transactions: Transaction[], startDate: Date, endDate: Date }> = {};
+      
+      sortedData.forEach(t => {
+          const diffMs = t.date.getTime() - minTime;
+          // Bucket Index: Math.floor(diff / interval)
+          const bucketIndex = Math.floor(diffMs / intervalMs);
+          
+          const bucketStart = new Date(minTime + (bucketIndex * intervalMs));
+          const bucketEnd = new Date(minTime + ((bucketIndex + 1) * intervalMs) - 1); // -1ms to stay within range
+          
+          const key = `bucket-${bucketIndex}`;
+          
+          if (!buckets[key]) {
+              buckets[key] = { transactions: [], startDate: bucketStart, endDate: bucketEnd };
+          }
+          buckets[key].transactions.push(t);
       });
 
-      return dateKeys.sort().map(date => {
-          const group = groups[date];
+      // 4. Render Buckets
+      return Object.values(buckets).sort((a,b) => a.startDate.getTime() - b.startDate.getTime()).map((bucket, bucketIdx) => {
+          const group = bucket.transactions;
           const totalDebit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.debit), 0);
           const totalCredit = group.reduce((sum, t) => sum + (t.isExcluded ? 0 : t.credit), 0);
 
-          // Calculate Daily Discrepancy
-          let dailyDiff = 0;
+          // Format Date Range Label
+          const labelStart = formatDate(bucket.startDate);
+          const labelEnd = formatDate(bucket.endDate);
+          const dateLabel = groupingInterval > 1 ? `${labelStart} تا ${labelEnd}` : labelStart;
+
+          // Calculate Interval Discrepancy
+          let bucketDiff = 0;
           let hasDiscrepancy = false;
           let showDiscrepancy = false;
 
-          // Only calculate if we have the "other side" data
           if (potentialMatches && potentialMatches.length > 0) {
               showDiscrepancy = true;
-              // Find transactions in the other file for THIS date
-              const otherSideGroup = potentialMatches.filter(t => t.originalDate === date && !t.isExcluded);
+              // Find transactions in the other file within THIS specific interval
+              const otherSideGroup = potentialMatches.filter(t => {
+                  if (t.isExcluded) return false;
+                  const tTime = t.date.getTime();
+                  return tTime >= bucket.startDate.getTime() && tTime <= bucket.endDate.getTime();
+              });
               
               const otherDebit = otherSideGroup.reduce((sum, t) => sum + t.debit, 0);
               const otherCredit = otherSideGroup.reduce((sum, t) => sum + t.credit, 0);
               
-              // Logic: (My Debit - Other Credit) + (My Credit - Other Debit)
               const netDebitDiff = Math.abs(totalDebit - otherCredit);
               const netCreditDiff = Math.abs(totalCredit - otherDebit);
               
-              dailyDiff = netDebitDiff + netCreditDiff;
-              if (dailyDiff > 0.5) { // 0.5 Tolerance
+              bucketDiff = netDebitDiff + netCreditDiff;
+              if (bucketDiff > 0.5) { 
                   hasDiscrepancy = true;
               }
           }
 
           return (
-              <React.Fragment key={date}>
+              <React.Fragment key={bucketIdx}>
                   <tr className="bg-slate-700 border border-slate-600 shadow-md">
                       <td colSpan={unmatchedColSpan} className="p-0 border border-slate-600">
                           <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-slate-700 to-slate-800">
                               <div className="flex items-center gap-3">
-                                  <span className="text-xs font-black text-slate-200 tracking-widest bg-slate-900/50 px-2 py-1 rounded border border-slate-600">{date}</span>
+                                  <span className="text-xs font-black text-slate-200 tracking-widest bg-slate-900/50 px-2 py-1 rounded border border-slate-600">{dateLabel}</span>
                                   <span className="text-[10px] text-slate-400">({group.length} مورد)</span>
                               </div>
                               
@@ -379,13 +409,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                                       <div className="flex items-center gap-2 bg-red-950/60 border border-red-500/40 px-3 py-1 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.2)]">
                                           <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
                                           <span className="text-[10px] font-bold text-red-300">
-                                              ⚠️ مغایرت: {currencyFormatter.format(Math.round(dailyDiff))}
+                                              ⚠️ مغایرت بازه: {currencyFormatter.format(Math.round(bucketDiff))}
                                           </span>
                                       </div>
                                   ) : (
                                       <div className="flex items-center gap-1 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1 rounded-full">
                                           <span className="text-emerald-400 text-xs">✓</span>
-                                          <span className="text-[10px] font-bold text-emerald-400">تراز (بدون مغایرت)</span>
+                                          <span className="text-[10px] font-bold text-emerald-400">تراز در این بازه</span>
                                       </div>
                                   )
                               )}
@@ -394,7 +424,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                   </tr>
                   {group.map((t, idx) => renderUnmatchedRow(t, idx))}
                   <tr className="bg-slate-800 border-t border-slate-700 font-bold text-xs">
-                      <td colSpan={hasTrackingData ? 5 : 4} className="p-2 text-slate-400 text-center pl-4 border border-slate-600">جمع موثر روز {date}:</td>
+                      <td colSpan={hasTrackingData ? 5 : 4} className="p-2 text-slate-400 text-center pl-4 border border-slate-600">جمع موثر بازه:</td>
                       <td className="p-2 font-mono font-bold text-amber-400 bg-amber-900/10 border border-slate-600 whitespace-nowrap text-center">{currencyFormatter.format(totalDebit)}</td>
                       <td className="p-2 font-mono font-bold text-sky-400 bg-sky-900/10 border border-slate-600 whitespace-nowrap text-center">{currencyFormatter.format(totalCredit)}</td>
                   </tr>
