@@ -64,6 +64,7 @@ This file serves as the single source of truth for the application's capabilitie
   - **Full Report:** Detailed list of open items side-by-side (Excludes excluded items).
   - **Standard Reconciliation Statement:** Financial summary starting from book balances, adding/deducting open items to reach adjusted balances (Calculations ignore excluded items).
   - **Customization:** User can define Company Name and Party Names for the report.
+  - **Section-Specific Printing:** Users can print just the currently active table (Mirror view, Unmatched list, etc.) directly from the dashboard using the "Print Section" button. This mode uses an ink-saving black/white theme.
 
 ## 4. AI & Smart Features
 - **AI Match Suggestions:** Integration with Google Gemini (via Netlify Edge Function) to suggest matches for unmatched items based on semantic description analysis and amount/date proximity.
@@ -85,4 +86,4 @@ This file serves as the single source of truth for the application's capabilitie
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 
 ---
-*Last Updated: Fixed default view and smart discrepancy range*
+*Last Updated: Added localized print buttons for each section*

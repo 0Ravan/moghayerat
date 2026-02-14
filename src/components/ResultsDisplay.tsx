@@ -5,6 +5,7 @@ import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { TimeWindowModal } from './TimeWindowModal';
 import { Spinner } from './Spinner';
+import { PrinterIcon } from './Icons';
 import { PERSIAN_MONTHS, convertGregorianToJalali } from '../utils/dateConverter';
 
 declare global {
@@ -387,6 +388,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     XLSX.writeFile(wb, `صورت_مغایرت.xlsx`);
   };
 
+  const handleSectionPrint = () => {
+      window.print();
+  };
+
   return (
     <>
       <div className="bg-[#0f172a] rounded-lg p-1 sm:p-2 border border-slate-700 shadow-2xl relative">
@@ -442,6 +447,15 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     )}
                 </div>
 
+                <button 
+                    onClick={handleSectionPrint}
+                    className="px-3 py-1.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600/40 rounded-md transition-colors duration-200 text-xs font-semibold flex items-center gap-2 border border-blue-500/20"
+                    title="چاپ فقط جدول فعلی"
+                >
+                    <PrinterIcon className="w-4 h-4" />
+                    چاپ این بخش
+                </button>
+
                 <button
                     onClick={onAdvancedReconcile}
                     disabled={isAdvancedReconciling || (results.unmatchedA.length === 0 && results.unmatchedB.length === 0)}
@@ -460,7 +474,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     onClick={() => setIsPrintModalOpen(true)}
                     className="px-3 py-1.5 bg-sky-700 text-white rounded-md hover:bg-sky-600 transition-colors duration-200 text-xs font-semibold"
                 >
-                    چاپ
+                    چاپ کامل
                 </button>
             </div>
         </div>
@@ -630,7 +644,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             </div>
         )}
 
-        <div className="p-0 sm:p-2 pb-20"> {/* pb-20 for floating bar space */}
+        <div className="p-0 sm:p-2 pb-20" id="printable-section"> {/* ID added for print targeting */}
           {activeTab === 'matched' && (
             <TransactionTable 
               matchedData={filterMatchedByMonth(results.matched)}
@@ -641,7 +655,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               selectedIds={selectedRowIds}
               onToggleSelection={handleToggleSelection}
               onSelectAll={handleSelectAll}
-              onDateClick={(t, side) => handleDateClick(t, side || 'A')} // Default to A for matched view click, though it's mirrored
+              onDateClick={(t, side) => handleDateClick(t, side || 'A')} 
             />
           )}
           {activeTab === 'unmatchedA' && (

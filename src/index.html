@@ -40,9 +40,12 @@
       }
 
       @media print {
+        /* General Hide */
         body * {
           visibility: hidden;
         }
+        
+        /* Modal Print Logic (Prioritized) */
         #print-area, #print-area * {
           visibility: visible;
         }
@@ -51,9 +54,67 @@
           left: 0;
           top: 0;
           width: 100%;
+          background-color: white !important;
+          color: black !important;
+          z-index: 9999;
         }
-        .no-print {
-            display: none;
+
+        /* Section Specific Print Logic (Only if modal is not active) */
+        /* Note: Since we can't detect modal state easily in pure CSS, we rely on React usually not rendering both at once, 
+           or the fact that #print-area is fixed full screen. 
+           Here we support #printable-section for the live view print. */
+        #printable-section, #printable-section * {
+          visibility: visible;
+        }
+        #printable-section {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+          margin: 0;
+          padding: 20px;
+          background-color: white !important;
+          color: black !important;
+          z-index: 9990;
+        }
+
+        /* Ink Saving Overrides for #printable-section */
+        #printable-section table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10pt;
+            color: black !important;
+        }
+        #printable-section th, #printable-section td {
+            border: 1px solid #ccc !important;
+            padding: 4px !important;
+            color: black !important;
+            background-color: transparent !important;
+        }
+        #printable-section th {
+            background-color: #f0f0f0 !important;
+            font-weight: bold !important;
+        }
+        /* Hide interactive elements in the live view print */
+        #printable-section button, 
+        #printable-section input[type="checkbox"],
+        #printable-section input[type="text"]::placeholder,
+        #printable-section .no-print {
+            display: none !important;
+        }
+        /* Force inputs to look like text */
+        #printable-section input[type="text"] {
+            border: none;
+            background: transparent;
+            padding: 0;
+            width: auto;
+        }
+        
+        /* Hide the container scrollbars and fixed heights */
+        #printable-section div[class*="overflow-"], 
+        #printable-section div[class*="h-["] {
+            overflow: visible !important;
+            height: auto !important;
         }
       }
 
