@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import type { ReconciliationResult, Transaction, Match } from '../types';
+import type { ReconciliationResult, Transaction, Match, AISuggestion } from '../types';
 import { TransactionTable } from './TransactionTable';
 import { PrintModal } from './PrintModal';
 import { TimeWindowModal } from './TimeWindowModal';
@@ -28,6 +28,7 @@ interface ResultsDisplayProps {
   allRowsA: Transaction[];
   allRowsB: Transaction[];
   onUpdateResults: (newResults: ReconciliationResult) => void;
+  getAiSuggestion?: (target: Transaction, candidates: Transaction[]) => Promise<AISuggestion>;
 }
 
 const currencyFormatter = new Intl.NumberFormat('fa-IR');
@@ -51,7 +52,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     groupingMode = 'monthly',
     allRowsA,
     allRowsB,
-    onUpdateResults
+    onUpdateResults,
+    getAiSuggestion
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -576,6 +578,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(results.unmatchedA)}
               potentialMatches={results.unmatchedB}
               isUnmatched
+              getAiSuggestion={getAiSuggestion}
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileAName}`}
               groupingMode={localGroupingMode}
               groupingInterval={groupingInterval}
@@ -590,6 +593,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               unmatchedData={filterByMonth(results.unmatchedB)}
               potentialMatches={results.unmatchedA}
               isUnmatched
+              getAiSuggestion={getAiSuggestion}
               tableName={selectedMonth !== 'all' ? `اقلام باز - ${PERSIAN_MONTHS[Number(selectedMonth)-1]}` : `اقلام باز: ${fileBName}`}
               groupingMode={localGroupingMode}
               groupingInterval={groupingInterval}

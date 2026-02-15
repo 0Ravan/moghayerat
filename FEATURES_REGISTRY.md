@@ -27,10 +27,15 @@ This file serves as the single source of truth for the application's capabilitie
 - **Layout:** Responsive dashboard with a collapsible settings sidebar and a main results area.
 - **Visual Design:** Dark mode aesthetic (Navy/Slate background) with glassmorphism elements, particle effects, and animated transitions.
 - **Data Grids (Transaction Tables):**
+  - **Unified Mirror View:** 
+    - Implemented a "Unified Row" architecture for the side-by-side comparison.
+    - Both Account A and Account B rows are rendered within a single `<tr>` element, guaranteeing perfect vertical alignment regardless of content height.
+    - Includes a central divider border.
+    - Supports bucketed grouping by date ranges when "Daily" mode is active.
   - **Compact Inline Dashboard:** Replaced previous dashboards with a highly compact, 2-row layout.
     - Each row displays corresponding financial flows (Debit A vs Credit B, Credit A vs Debit B) in a single flex container.
     - **Smart Difference Badges:** Discrepancy amounts are displayed as **large, extra-bold pulsing badges** directly next to the larger amount, providing immediate visual context on which side has the excess.
-    - **Smart Discrepancy Range:** Displays the exact date range (Start to End) where discrepancies occur. If balanced, displays "Balanced for the entire period".
+    - **Smart Discrepancy Range:** Displays the exact date range (Start to End) where discrepancies occur based on daily aggregations.
     - Eliminates the central difference column to save space.
   - **Smart Month Filters with Breakdown Tooltips:** Monthly filter buttons are reactive to exclusion changes. Hovering reveals a detailed tooltip breaking down discrepancies into Debits vs Credits using dynamic account names defined by the user (no hardcoded "Bank" or "Ledger").
   - **Enhanced Daily Grouping:** In 'Daily' view, each day header shows an exact discrepancy badge. It compares the sum of filtered transactions for that day against the corresponding transactions in the other file.
@@ -39,7 +44,7 @@ This file serves as the single source of truth for the application's capabilitie
   - **Multi-Select & Exclusion:** Checkboxes on rows allow selecting multiple items. A floating action bar appears to Toggle "Exclude from Calculations".
   - **Dynamic Column Widths (Auto-Fit):** Columns (Date, Amount, Row, Tracking) are set to `whitespace-nowrap` within a `table-auto` layout to perfectly fit their content without extra spacing.
   - **Fluid Description Column:** The 'Description' column header is set to `w-full` to occupy all remaining table space, while the cell content retains truncation rules.
-  - **Fixed Description Column (Cell):** The 'Description' data cell is strictly set to `300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
+  - **Fixed Description Column (Cell):** The 'Description' data cell is strictly set to `250px-300px` width, right-aligned, and truncated with an ellipsis (`...`). Users can see the full text by hovering over the cell (tooltip).
   - **Compact Padding:** Reduced padding (`p-2`) for a denser information display.
   - **Alignment:** All cells (headers, data, totals) are center-aligned for better readability (except Description which is right-aligned).
   - **Filtering:** Per-column text/numeric filters.
@@ -86,4 +91,4 @@ This file serves as the single source of truth for the application's capabilitie
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 
 ---
-*Last Updated: Fixed default view and smart discrepancy range*
+*Last Updated: Refactored Mirror Table to Unified Structure, Fixed Print, and Smart Date Logic*
