@@ -41,80 +41,111 @@
       }
 
       @media print {
-        /* General Hide */
-        body * {
+        /* GLOBAL RESET */
+        body {
+          background-color: white !important;
+          color: black !important;
+          overflow: visible !important;
+        }
+
+        /* HIDE UI ELEMENTS */
+        header, nav, footer, button, input[type="checkbox"], input[type="text"], .no-print {
+          display: none !important;
+        }
+
+        /* SECTION PRINT MODE LOGIC */
+        /* When body has 'printing-section', hide everything except #printable-section */
+        body.printing-section * {
           visibility: hidden;
         }
         
-        /* Modal Print Logic (Prioritized) */
-        #print-area, #print-area * {
+        body.printing-section #printable-section,
+        body.printing-section #printable-section * {
           visibility: visible;
-        }
-        #print-area {
-          position: absolute;
-          left: 0;
-          top: 0;
-          width: 100%;
-          background-color: white !important;
-          color: black !important;
-          z-index: 9999;
         }
 
-        /* Section Specific Print Logic (Only if modal is not active) */
-        #printable-section, #printable-section * {
-          visibility: visible;
-        }
-        #printable-section {
+        body.printing-section #printable-section {
           position: absolute;
           left: 0;
           top: 0;
           width: 100%;
           margin: 0;
-          padding: 20px;
+          padding: 0;
           background-color: white !important;
           color: black !important;
-          z-index: 9990;
+          border: none !important;
+          box-shadow: none !important;
+          z-index: 9999;
         }
 
-        /* Ink Saving Overrides for #printable-section */
+        /* TABLE FIXES FOR PRINT */
         #printable-section table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 8pt; /* Smaller font for section print */
+            width: 100% !important;
+            table-layout: auto !important; /* Allow columns to expand */
+            border-collapse: collapse !important;
+            font-size: 8pt !important;
             color: black !important;
         }
-        #printable-section th, #printable-section td {
-            border: 1px solid #ccc !important;
-            padding: 2px 4px !important; /* Compact padding */
+
+        #printable-section thead {
+            display: table-header-group; /* Repeat headers on new pages */
+        }
+
+        #printable-section tr {
+            break-inside: avoid;
+            background-color: transparent !important; /* Remove zebra striping colors */
+        }
+
+        #printable-section th, 
+        #printable-section td {
+            border: 1px solid #444 !important; /* Solid dark borders */
+            padding: 3px !important;
             color: black !important;
             background-color: transparent !important;
+            white-space: nowrap !important; /* Prevent wrapping for amounts/dates */
         }
+
         #printable-section th {
-            background-color: #f0f0f0 !important;
+            background-color: #f0f0f0 !important; /* Light gray header */
             font-weight: bold !important;
         }
-        /* Hide interactive elements in the live view print */
-        #printable-section button, 
-        #printable-section input[type="checkbox"],
-        #printable-section input[type="text"]::placeholder,
-        #printable-section .no-print {
-            display: none !important;
+
+        /* Description Column - Allow Wrapping */
+        /* Targeted by 'truncate' class or specific styling used in TransactionTable */
+        #printable-section td.truncate, 
+        #printable-section td[title] {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            max-width: none !important; /* Remove 300px limit */
+            width: auto !important;
         }
-        /* Force inputs to look like text */
-        #printable-section input[type="text"] {
-            border: none;
-            background: transparent;
-            padding: 0;
-            width: auto;
-            color: black !important;
-        }
-        
-        /* Hide the container scrollbars and fixed heights */
+
+        /* Remove fixed height/overflow containers */
         #printable-section div[class*="overflow-"], 
         #printable-section div[class*="h-["] {
             overflow: visible !important;
             height: auto !important;
+            max-height: none !important;
         }
+
+        /* Divider Column */
+        #printable-section .w-1 {
+            width: 1px !important;
+            background-color: #000 !important;
+            border: none !important;
+        }
+        
+        /* Hide scrollbars */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+      }
+
+      /* LANDSCAPE PREFERENCE */
+      @page {
+        size: landscape;
+        margin: 5mm;
       }
 
       /* Animations */

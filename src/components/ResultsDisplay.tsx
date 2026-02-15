@@ -76,6 +76,16 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       setSelectedRowIds(new Set()); 
   }, [activeTab]);
 
+  // Clean up print class on component mount/unmount to be safe
+  useEffect(() => {
+      const cleanup = () => document.body.classList.remove('printing-section');
+      window.addEventListener('afterprint', cleanup);
+      return () => {
+          window.removeEventListener('afterprint', cleanup);
+          document.body.classList.remove('printing-section');
+      };
+  }, []);
+
   // --- REFINED DATA SOURCES ---
   const effectiveAllA = useMemo(() => {
       const list = [...results.unmatchedA];
@@ -359,7 +369,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   };
 
   const handleSectionPrint = () => {
+      document.body.classList.add('printing-section');
       window.print();
+      // Class removal handled by afterprint listener
   };
 
   return (
