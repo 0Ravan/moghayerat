@@ -118,6 +118,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
           return t.monthIndex === selectedMonth;
       };
 
+      // 1. Calculate Totals (Turnover) using ALL transactions (matched + unmatched)
       const activeA = effectiveAllA.filter(filterFn);
       const activeB = effectiveAllB.filter(filterFn);
 
@@ -129,59 +130,52 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
       const diffSide1 = Math.abs(totalDebit1 - totalCredit2);
       const diffSide2 = Math.abs(totalCredit1 - totalDebit2);
+      const totalDiff = diffSide1 + diffSide2;
+      const isBalanced = totalDiff < 1;
 
-      // --- Smart Discrepancy Range Logic ---
-      const dateMap = new Map<number, { da: number, ca: number, db: number, cb: number }>();
-      
-      const aggregate = (list: Transaction[], type: 'A' | 'B') => {
-          list.forEach(t => {
-              const d = new Date(t.date);
-              d.setHours(0,0,0,0);
-              const time = d.getTime();
-              
-              if (!dateMap.has(time)) dateMap.set(time, { da: 0, ca: 0, db: 0, cb: 0 });
-              const entry = dateMap.get(time)!;
-              
-              if (type === 'A') {
-                  entry.da += t.debit;
-                  entry.ca += t.credit;
-              } else {
-                  entry.db += t.debit;
-                  entry.cb += t.credit;
-              }
-          });
-      };
-
-      aggregate(activeA, 'A');
-      aggregate(activeB, 'B');
+      // 2. Calculate Smart Discrepancy Range using ONLY UNMATCHED transactions
+      // We filter results.unmatchedA/B directly, applying the exclusion/month filter
+      const activeUnmatchedA = results.unmatchedA.filter(filterFn);
+      const activeUnmatchedB = results.unmatchedB.filter(filterFn);
 
       let minErrDate: number | null = null;
       let maxErrDate: number | null = null;
-      let hasError = false;
+      
+      const scanDates = (list: Transaction[]) => {
+          list.forEach(t => {
+              const time = t.date.getTime();
+              if (minErrDate === null || time < minErrDate) minErrDate = time;
+              if (maxErrDate === null || time > maxErrDate) maxErrDate = time;
+          });
+      };
 
-      // Find first and last date with actual discrepancy
-      dateMap.forEach((val, date) => {
-          const d1 = Math.abs(val.da - val.cb);
-          const d2 = Math.abs(val.ca - val.db);
-          
-          if (d1 > 1 || d2 > 1) { // Tolerance
-              hasError = true;
-              if (minErrDate === null || date < minErrDate) minErrDate = date;
-              if (maxErrDate === null || date > maxErrDate) maxErrDate = date;
-          }
-      });
+      scanDates(activeUnmatchedA);
+      scanDates(activeUnmatchedB);
 
-      let dateRangeString = "تراز در کل دوره برقرار است";
-      if (hasError && minErrDate !== null && maxErrDate !== null) {
+      let discrepancyBadge: React.ReactNode = null;
+
+      if (!isBalanced && minErrDate !== null && maxErrDate !== null) {
           const startStr = formatSimpleDate(new Date(minErrDate));
           const endStr = formatSimpleDate(new Date(maxErrDate));
-          dateRangeString = `بازه وقوع اختلاف: از ${startStr} تا ${endStr}`;
-      } else if (activeA.length === 0 && activeB.length === 0) {
-          dateRangeString = "هیچ تراکنشی یافت نشد";
+          const label = startStr === endStr 
+            ? `تاریخ وقوع مغایرت: ${startStr}` 
+            : `بازه وقوع مغایرت: ${startStr} تا ${endStr}`;
+            
+          discrepancyBadge = (
+              <span className="bg-red-500/10 text-red-400 border border-red-500/20 rounded-md px-2 py-1 text-[10px] font-bold mt-2 inline-block shadow-sm">
+                  {label}
+              </span>
+          );
+      } else if (isBalanced) {
+          discrepancyBadge = (
+              <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-md px-2 py-1 text-[10px] font-bold mt-2 inline-block shadow-sm">
+                  تراز برقرار است
+              </span>
+          );
       }
 
-      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, dateRangeString, hasError };
-  }, [effectiveAllA, effectiveAllB, selectedMonth]);
+      return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, discrepancyBadge };
+  }, [effectiveAllA, effectiveAllB, results.unmatchedA, results.unmatchedB, selectedMonth]);
 
   // --- Detailed Stats Calculation ---
   const getMonthStats = (monthIndex: number) => {
@@ -470,9 +464,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             </span>
                         )}
                     </div>
-                    <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
-                        {dashboardStats.dateRangeString}
-                    </span>
+                    {dashboardStats.discrepancyBadge}
                 </div>
                 <div className="w-px h-8 bg-slate-600 z-10"></div>
                 <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
@@ -501,9 +493,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             </span>
                         )}
                     </div>
-                    <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
-                        {dashboardStats.dateRangeString}
-                    </span>
+                    {dashboardStats.discrepancyBadge}
                 </div>
                 <div className="w-px h-8 bg-slate-600 z-10"></div>
                 <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
