@@ -468,6 +468,34 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               </tr>
             </thead>
             <tbody>
+              {isMirrorView && (
+                   <tr className="font-bold text-sm border-b border-slate-600">
+                       {/* Side A (Right) - Orange Theme */}
+                       <td colSpan={hasTrackingData ? 5 : 4} className="p-2 text-left text-amber-500 bg-amber-900/20 border-l border-slate-700">
+                           جمع کل:
+                       </td>
+                       <td className="p-2 text-center text-amber-400 font-mono bg-amber-900/20 border-l border-slate-700">
+                           {currencyFormatter.format(totalsUnmatchedA.deb)}
+                       </td>
+                       <td className="p-2 text-center text-sky-400 font-mono bg-amber-900/20">
+                           {currencyFormatter.format(totalsUnmatchedA.cred)}
+                       </td>
+
+                       {/* Divider */}
+                       <td className="w-1 bg-cyan-500/50 border-x border-slate-600"></td>
+
+                       {/* Side B (Left) - Blue Theme */}
+                       <td className="p-2 text-center text-sky-400 font-mono bg-slate-800 border-r border-slate-700">
+                           {currencyFormatter.format(totalsUnmatchedB.cred)}
+                       </td>
+                       <td className="p-2 text-center text-amber-400 font-mono bg-slate-800 border-r border-slate-700">
+                           {currencyFormatter.format(totalsUnmatchedB.deb)}
+                       </td>
+                       <td colSpan={hasTrackingData ? 5 : 4} className="p-2 text-right text-slate-400 bg-slate-800">
+                           :جمع کل
+                       </td>
+                   </tr>
+              )}
               {isMirrorView 
                 ? (groupingMode === 'daily' && (groupingInterval || 1) > 1 ? renderGroupedMirror() : renderUnifiedMirror())
                 : isUnmatched 
