@@ -86,4 +86,4 @@ This file serves as the single source of truth for the application's capabilitie
   - **Signature:** Developer signature visible on both login screen and main dashboard.
 
 ---
-*Last Updated: Added localized print buttons for each section*
+*Last Updated: Fixed default view and smart discrepancy range*

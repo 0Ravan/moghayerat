@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="enamad" content="37685909" />
     <title>مغایرت‌گیری هوشمند | مهدی روان</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -60,9 +61,6 @@
         }
 
         /* Section Specific Print Logic (Only if modal is not active) */
-        /* Note: Since we can't detect modal state easily in pure CSS, we rely on React usually not rendering both at once, 
-           or the fact that #print-area is fixed full screen. 
-           Here we support #printable-section for the live view print. */
         #printable-section, #printable-section * {
           visibility: visible;
         }
@@ -82,12 +80,12 @@
         #printable-section table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 10pt;
+            font-size: 8pt; /* Smaller font for section print */
             color: black !important;
         }
         #printable-section th, #printable-section td {
             border: 1px solid #ccc !important;
-            padding: 4px !important;
+            padding: 2px 4px !important; /* Compact padding */
             color: black !important;
             background-color: transparent !important;
         }
@@ -108,6 +106,7 @@
             background: transparent;
             padding: 0;
             width: auto;
+            color: black !important;
         }
         
         /* Hide the container scrollbars and fixed heights */

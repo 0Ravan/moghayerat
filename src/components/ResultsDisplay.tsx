@@ -55,8 +55,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('unmatchedA');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>('monthly'); // Default to Monthly (Normal)
-  const [groupingInterval, setGroupingInterval] = useState<number>(5); // Default interval 5 for better grouping exp
+  const [localGroupingMode, setLocalGroupingMode] = useState<'monthly' | 'daily'>('monthly'); 
+  const [groupingInterval, setGroupingInterval] = useState<number>(5); 
   
   // Time Window Modal State
   const [timeWindowTarget, setTimeWindowTarget] = useState<Transaction | null>(null);
@@ -66,13 +66,12 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(new Set());
 
-  // Sync prop grouping mode only if it changes explicitly, but default to monthly locally
   useEffect(() => {
       if (groupingMode) setLocalGroupingMode(groupingMode);
   }, [groupingMode]);
 
   useEffect(() => {
-      setSelectedRowIds(new Set()); // Clear selection on tab change
+      setSelectedRowIds(new Set()); 
   }, [activeTab]);
 
   // --- REFINED DATA SOURCES ---
@@ -132,7 +131,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       // --- Smart Discrepancy Range Logic ---
       const dateMap = new Map<number, { da: number, ca: number, db: number, cb: number }>();
       
-      // Helper to aggregate daily sums
       const aggregate = (list: Transaction[], type: 'A' | 'B') => {
           list.forEach(t => {
               const d = new Date(t.date);
@@ -161,11 +159,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
       // Find first and last date with actual discrepancy
       dateMap.forEach((val, date) => {
-          // Cross Comparison: Debit A vs Credit B | Credit A vs Debit B
           const d1 = Math.abs(val.da - val.cb);
           const d2 = Math.abs(val.ca - val.db);
           
-          if (d1 > 1 || d2 > 1) { // Tolerance of 1 unit
+          if (d1 > 1 || d2 > 1) { // Tolerance
               hasError = true;
               if (minErrDate === null || date < minErrDate) minErrDate = date;
               if (maxErrDate === null || date > maxErrDate) maxErrDate = date;
@@ -184,7 +181,7 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       return { totalDebit1, totalCredit1, totalDebit2, totalCredit2, diffSide1, diffSide2, dateRangeString, hasError };
   }, [effectiveAllA, effectiveAllB, selectedMonth]);
 
-  // --- Detailed Stats Calculation with DYNAMIC LABELS ---
+  // --- Detailed Stats Calculation ---
   const getMonthStats = (monthIndex: number) => {
       const txA = effectiveAllA.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
       const txB = effectiveAllB.filter(t => t.monthIndex === monthIndex && !t.isExcluded);
@@ -195,14 +192,10 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       const sumDebB = txB.reduce((sum, t) => sum + t.debit, 0);
       const sumCredB = txB.reduce((sum, t) => sum + t.credit, 0);
 
-      // Comparison 1: Debit A vs Credit B
       const diff1 = sumDebA - sumCredB;
-
-      // Comparison 2: Credit A vs Debit B
       const diff2 = sumCredA - sumDebB;
       
       const totalDiscrepancy = Math.abs(diff1) + Math.abs(diff2);
-      
       return { totalDiscrepancy, diff1, diff2 };
   };
 
@@ -225,26 +218,18 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       });
   };
 
-  // Time Window Investigation Handler
   const handleDateClick = (transaction: Transaction, sourceSide: 'A' | 'B') => {
       setTimeWindowTarget(transaction);
       if (sourceSide === 'A') {
-          // If clicked on A, show candidates from B
           setTimeWindowCandidates(effectiveAllB);
           setTimeWindowSides({ targetName: fileAName, candidateName: fileBName });
       } else {
-          // If clicked on B, show candidates from A
           setTimeWindowCandidates(effectiveAllA);
           setTimeWindowSides({ targetName: fileBName, candidateName: fileAName });
       }
   };
 
-  // Single Transaction Toggle Handler (For TimeWindowModal)
   const handleTransactionToggle = (transactionId: string) => {
-      setTimeWindowCandidates(prev => prev.map(t => 
-          t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t
-      ));
-
       const toggleList = (list: Transaction[]) => 
           list.map(t => t.id === transactionId ? { ...t, isExcluded: !t.isExcluded } : t);
 
@@ -266,11 +251,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               }
           }) as Match[]
       };
-
       onUpdateResults(newResults);
   };
 
-  // Selection Logic
   const handleToggleSelection = (id: string) => {
       const newSet = new Set(selectedRowIds);
       if (newSet.has(id)) newSet.delete(id);
@@ -281,7 +264,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const handleSelectAll = (ids: string[]) => {
       const allSelected = ids.every(id => selectedRowIds.has(id));
       const newSet = new Set(selectedRowIds);
-      
       ids.forEach(id => {
           if (allSelected) newSet.delete(id);
           else newSet.add(id);
@@ -291,7 +273,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   const handleToggleExclusion = (exclude: boolean) => {
       if (selectedRowIds.size === 0) return;
-
       const updateTransactionList = (list: Transaction[]) => {
           return list.map(t => {
               if (selectedRowIds.has(t.id)) {
@@ -300,37 +281,31 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               return t;
           });
       };
-
       const updateMatchedList = (list: Match[]) => {
           return list.map(m => {
               let updated = false;
               let newA: any, newB: any;
-
               if (m.type === 'one-to-one') {
                   newA = selectedRowIds.has(m.a.id) ? { ...m.a, isExcluded: exclude } : m.a;
                   newB = selectedRowIds.has(m.b.id) ? { ...m.b, isExcluded: exclude } : m.b;
                   if(newA !== m.a || newB !== m.b) updated = true;
                   return updated ? { ...m, a: newA, b: newB } : m;
               } else {
-                  // Grouped
                   const aChanged = m.a.some(t => selectedRowIds.has(t.id));
                   const bChanged = m.b.some(t => selectedRowIds.has(t.id));
                   if (!aChanged && !bChanged) return m;
-
                   newA = m.a.map(t => selectedRowIds.has(t.id) ? { ...t, isExcluded: exclude } : t);
                   newB = m.b.map(t => selectedRowIds.has(t.id) ? { ...t, isExcluded: exclude } : t);
                   return { ...m, a: newA, b: newB };
               }
           }) as Match[];
       };
-
       const newResults = {
           ...results,
           unmatchedA: updateTransactionList(results.unmatchedA),
           unmatchedB: updateTransactionList(results.unmatchedB),
           matched: updateMatchedList(results.matched),
       };
-
       onUpdateResults(newResults);
       setSelectedRowIds(new Set()); 
   };
@@ -343,7 +318,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     }`;
 
   const handleExportToExcel = () => {
-    // ... (Export logic unchanged)
     const XLSX = window.XLSX;
     if (!XLSX) { alert('کتابخانه اکسل بارگذاری نشده است.'); return; }
     const wb = XLSX.utils.book_new();
@@ -481,33 +455,24 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         
         {/* Compact Inline Dashboard Layout */}
         <div className="flex flex-col gap-2 mb-6 dir-rtl">
-
             {/* Row 1: Debit A vs Credit B */}
             <div className="flex items-center justify-between bg-[#1e293b] p-3 rounded-lg border border-slate-700 shadow-lg gap-4 relative overflow-hidden group">
                 <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors pointer-events-none"></div>
-                
-                {/* Right: Debit A */}
                 <div className="flex flex-col gap-1 items-start justify-center flex-1 z-10">
                     <div className="flex items-center gap-3">
                         <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بدهکار):</span>
                         <span className="text-cyan-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalDebit1)}</span>
-                        
                         {dashboardStats.totalDebit1 > dashboardStats.totalCredit2 && (
                             <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
                                 +{currencyFormatter.format(dashboardStats.diffSide1)} اختلاف
                             </span>
                         )}
                     </div>
-                    {/* Smart Range Display */}
                     <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
                         {dashboardStats.dateRangeString}
                     </span>
                 </div>
-
-                {/* Separator */}
                 <div className="w-px h-8 bg-slate-600 z-10"></div>
-
-                {/* Left: Credit B */}
                 <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
                     <div className="flex items-center gap-3">
                         {dashboardStats.totalCredit2 > dashboardStats.totalDebit1 && (
@@ -524,29 +489,21 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             {/* Row 2: Credit A vs Debit B */}
             <div className="flex items-center justify-between bg-[#1e293b] p-3 rounded-lg border border-slate-700 shadow-lg gap-4 relative overflow-hidden group">
                  <div className="absolute inset-0 bg-violet-500/5 group-hover:bg-violet-500/10 transition-colors pointer-events-none"></div>
-
-                {/* Right: Credit A */}
                 <div className="flex flex-col gap-1 items-start justify-center flex-1 z-10">
                     <div className="flex items-center gap-3">
                         <span className="text-slate-400 text-xs font-bold whitespace-nowrap">{fileAName} (بستانکار):</span>
                         <span className="text-violet-100 font-mono font-bold text-lg tracking-tight">{currencyFormatter.format(dashboardStats.totalCredit1)}</span>
-                        
                         {dashboardStats.totalCredit1 > dashboardStats.totalDebit2 && (
                             <span className="bg-rose-500/20 text-rose-400 text-lg font-extrabold px-3 py-1 rounded-lg border border-rose-500/30 animate-pulse whitespace-nowrap shadow-[0_0_15px_rgba(244,63,94,0.15)]">
                                 +{currencyFormatter.format(dashboardStats.diffSide2)} اختلاف
                             </span>
                         )}
                     </div>
-                    {/* Smart Range Display */}
                     <span className={`text-[10px] font-bold font-mono mr-2 ${dashboardStats.hasError ? 'text-rose-400' : 'text-emerald-400'}`}>
                         {dashboardStats.dateRangeString}
                     </span>
                 </div>
-
-                {/* Separator */}
                 <div className="w-px h-8 bg-slate-600 z-10"></div>
-
-                {/* Left: Debit B */}
                 <div className="flex flex-col gap-1 items-end justify-center flex-1 z-10 dir-ltr">
                     <div className="flex items-center gap-3">
                         {dashboardStats.totalDebit2 > dashboardStats.totalCredit1 && (
@@ -559,9 +516,9 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     </div>
                 </div>
             </div>
-
         </div>
 
+        {/* Month Filter */}
         {availableMonths.length > 0 && (
             <div className="flex gap-2 p-2 overflow-x-auto items-center mb-2 bg-[#1e293b] rounded-lg border border-slate-700 relative z-20">
                 <span className="text-xs text-slate-300 font-bold ml-2 shrink-0">فیلتر ماه:</span>
@@ -573,9 +530,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <span className="text-[10px] opacity-70 mt-1">همه تراکنش‌ها</span>
                 </button>
                 {availableMonths.map(m => {
-                    const { totalDiscrepancy, diff1, diff2 } = getMonthStats(m);
+                    const { totalDiscrepancy } = getMonthStats(m);
                     const isBalanced = totalDiscrepancy < 1; 
-                    
                     return (
                         <div key={m} className="relative group">
                             <button
@@ -595,56 +551,13 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                                     </span>
                                 )}
                             </button>
-
-                            {/* Tooltip Breakdown - DYNAMIC */}
-                            {!isBalanced && (
-                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-72 bg-slate-900 border border-slate-600 p-3 rounded-lg shadow-2xl z-50 hidden group-hover:flex flex-col gap-2 pointer-events-none origin-bottom animate-in zoom-in-95 duration-200">
-                                    <div className="text-[10px] font-bold text-slate-400 border-b border-slate-700 pb-1 text-center mb-1">
-                                        تحلیل مغایرت {PERSIAN_MONTHS[m - 1]}
-                                    </div>
-                                    
-                                    {/* Section 1 Analysis: Debit A vs Credit B */}
-                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diff1) > 1 ? 'border-amber-500/30' : 'border-slate-700'}`}>
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] text-slate-300">مقایسه بدهکار {fileAName} / بستانکار {fileBName}:</span>
-                                        </div>
-                                        <span className={`block text-left text-[10px] font-mono mb-1 ${Math.abs(diff1) > 1 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
-                                            {currencyFormatter.format(Math.abs(diff1))}
-                                        </span>
-                                        {Math.abs(diff1) > 1 && (
-                                            <p className="text-[9px] text-slate-400 leading-tight">
-                                                {diff1 > 0 
-                                                    ? `جمع بدهکار ${fileAName} بیشتر از بستانکار ${fileBName} است.`
-                                                    : `جمع بستانکار ${fileBName} بیشتر از بدهکار ${fileAName} است.`}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Section 2 Analysis: Credit A vs Debit B */}
-                                    <div className={`p-2 rounded bg-slate-800/50 border ${Math.abs(diff2) > 1 ? 'border-rose-500/30' : 'border-slate-700'}`}>
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] text-slate-300">مقایسه بستانکار {fileAName} / بدهکار {fileBName}:</span>
-                                        </div>
-                                        <span className={`block text-left text-[10px] font-mono mb-1 ${Math.abs(diff2) > 1 ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
-                                            {currencyFormatter.format(Math.abs(diff2))}
-                                        </span>
-                                        {Math.abs(diff2) > 1 && (
-                                            <p className="text-[9px] text-slate-400 leading-tight">
-                                                {diff2 > 0
-                                                    ? `جمع بستانکار ${fileAName} بیشتر از بدهکار ${fileBName} است.`
-                                                    : `جمع بدهکار ${fileBName} بیشتر از بستانکار ${fileAName} است.`}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
                         </div>
                     );
                 })}
             </div>
         )}
 
-        <div className="p-0 sm:p-2 pb-20" id="printable-section"> {/* ID added for print targeting */}
+        <div className="p-0 sm:p-2 pb-20" id="printable-section"> 
           {activeTab === 'matched' && (
             <TransactionTable 
               matchedData={filterMatchedByMonth(results.matched)}
@@ -730,41 +643,15 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
           )}
         </div>
 
-        {/* Floating Action Bar */}
         {selectedRowIds.size > 0 && (
             <div className="fixed bottom-12 left-1/2 transform -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4 fade-in duration-300">
                 <div className="bg-[#1e293b]/90 backdrop-blur-md border border-slate-600 rounded-full px-6 py-3 shadow-[0_0_30px_rgba(0,0,0,0.5)] flex items-center gap-4">
                     <span className="text-white font-bold text-sm bg-slate-700 px-3 py-1 rounded-full">{selectedRowIds.size} مورد انتخاب شده</span>
                     <div className="h-6 w-px bg-slate-600"></div>
-                    <button 
-                        onClick={() => handleToggleExclusion(true)}
-                        className="flex items-center gap-2 text-rose-400 hover:text-rose-300 font-bold text-sm transition-colors"
-                        title="خروج از تمامی محاسبات و مغایرت‌گیری"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                        </svg>
-                        عدم محاسبه
-                    </button>
-                    <button 
-                        onClick={() => handleToggleExclusion(false)}
-                        className="flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-bold text-sm transition-colors"
-                        title="لحاظ کردن مجدد در محاسبات"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        لحاظ در محاسبات
-                    </button>
+                    <button onClick={() => handleToggleExclusion(true)} className="text-rose-400 hover:text-rose-300 font-bold text-sm">عدم محاسبه</button>
+                    <button onClick={() => handleToggleExclusion(false)} className="text-emerald-400 hover:text-emerald-300 font-bold text-sm">لحاظ در محاسبات</button>
                     <div className="h-6 w-px bg-slate-600"></div>
-                    <button 
-                        onClick={() => setSelectedRowIds(new Set())}
-                        className="text-slate-400 hover:text-white transition-colors"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
+                    <button onClick={() => setSelectedRowIds(new Set())} className="text-slate-400 hover:text-white">✕</button>
                 </div>
             </div>
         )}
@@ -779,8 +666,6 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             defaultPartyBName={fileBName}
         />
       )}
-      
-      {/* Time Window Investigation Modal */}
       {timeWindowTarget && (
           <TimeWindowModal
               isOpen={!!timeWindowTarget}
