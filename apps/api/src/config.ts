@@ -8,6 +8,7 @@ export const config = {
   /** HS256 secret for self-host / dev. Ignored if JWKS_URL is set. */
   jwtSecret: process.env.JWT_SECRET,
   jwtIssuer: process.env.JWT_ISSUER,
+  corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   workerEnabled: process.env.WORKER_ENABLED !== 'false',
   workerPollMs: Number(process.env.WORKER_POLL_MS ?? 1000),
   bodyLimitBytes: Number(process.env.BODY_LIMIT_BYTES ?? 50 * 1024 * 1024),

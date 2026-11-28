@@ -23,6 +23,7 @@ services:
       JWKS_URL: ${JWKS_URL:-}
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_ISSUER: ${JWT_ISSUER:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports: ["8080:8080"]
 volumes:
   pgdata:

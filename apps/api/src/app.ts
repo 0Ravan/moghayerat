@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 import { z } from 'zod';
 import { authenticate, requireWrite } from './auth';
 import { withOrg, audit } from './db';
@@ -24,6 +25,7 @@ const rowSchema = z.object({
   credit: z.number().int().min(0).default(0),
   row: z.number().int().min(0),
   tracking: z.string().max(100).nullable().optional(),
+  isExcluded: z.boolean().default(false),
 });
 
 const uuid = z.string().uuid();
@@ -32,9 +34,16 @@ const MAX_BATCH = 20_000;
 export function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test', bodyLimit: config.bodyLimitBytes });
 
+  // Browser clients call the API cross-origin. CORS_ORIGINS=comma list (default: reflect nothing => same-origin only)
+  app.register(cors, {
+    origin: config.corsOrigins.length ? config.corsOrigins : false,
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
+  });
+
   app.get('/healthz', async () => ({ ok: true }));
   app.addHook('preHandler', async (req, reply) => {
-    if (req.url === '/healthz') return;
+    if (req.url === '/healthz' || req.method === 'OPTIONS') return;
     return authenticate(req, reply);
   });
 
@@ -100,10 +109,10 @@ export function buildApp() {
       if (have + body.rows.length > quota) throw httpError(413, `row quota exceeded (${quota})`);
       const R = body.rows;
       await db.query(
-        `INSERT INTO transactions(org_id, session_id, side, id, date, original_date, description, debit, credit, row, tracking)
-         SELECT $1, $2, $3, * FROM unnest($4::text[], $5::date[], $6::text[], $7::text[], $8::bigint[], $9::bigint[], $10::int[], $11::text[])`,
+        `INSERT INTO transactions(org_id, session_id, side, id, date, original_date, description, debit, credit, row, tracking, is_excluded)
+         SELECT $1, $2, $3, * FROM unnest($4::text[], $5::date[], $6::text[], $7::text[], $8::bigint[], $9::bigint[], $10::int[], $11::text[], $12::boolean[])`,
         [p.orgId, id, body.side, R.map((r) => r.id), R.map((r) => r.date ?? null), R.map((r) => r.originalDate),
-         R.map((r) => r.description), R.map((r) => r.debit), R.map((r) => r.credit), R.map((r) => r.row), R.map((r) => r.tracking ?? null)]
+         R.map((r) => r.description), R.map((r) => r.debit), R.map((r) => r.credit), R.map((r) => r.row), R.map((r) => r.tracking ?? null), R.map((r) => r.isExcluded)]
       );
       await audit(db, p.orgId, id, p.userId, 'transactions.added', { side: body.side, count: R.length });
       return { inserted: R.length };

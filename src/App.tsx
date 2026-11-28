@@ -1,12 +1,13 @@
 
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { SignedIn, SignedOut, UserButton, useSignIn } from "@clerk/clerk-react";
+import { SignedIn, SignedOut, UserButton, useSignIn, useAuth } from "@clerk/clerk-react";
 import { FileUpload } from './components/FileUpload';
 import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
 import { BalanceInput } from './components/BalanceInput';
 import { reconcileTransactions, performAdvancedSumMatching } from '@moghayerat/core';
+import { isServerMode, reconcileOnServer } from './services/apiClient';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon, SettingsIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
 
@@ -84,6 +85,7 @@ export default function App() {
 
   // --- Custom Login State ---
   const { isLoaded, signIn, setActive } = useSignIn();
+  const { getToken } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -156,20 +158,35 @@ export default function App() {
     }
   }, [filesLoaded, results, isSidebarOpen]);
 
-  const handleReconcile = useCallback(() => {
-    if (fileA && fileB) {
-      setIsReconciling(true);
-      setResults(null); 
-      if (window.innerWidth < 768) {
-        setIsSidebarOpen(false);
+  const handleReconcile = useCallback(async () => {
+    if (!(fileA && fileB)) return;
+    setIsReconciling(true);
+    setResults(null);
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
+
+    const runLocal = () => new Promise<void>((resolve) => setTimeout(() => {
+      setResults(reconcileTransactions(fileA.data, fileB.data, reconOptions, balances));
+      resolve();
+    }, 600));
+
+    try {
+      if (isServerMode) {
+        try {
+          const name = `${fileA.name} ↔ ${fileB.name}`.slice(0, 200);
+          setResults(await reconcileOnServer(fileA.data, fileB.data, reconOptions, balances, () => getToken(), name));
+        } catch (err: any) {
+          // Network/server problems must not block the user: fall back to in-browser processing.
+          const unreachable = err?.status === 0 || err?.status >= 500;
+          alert(`${err?.message || 'خطا در ارتباط با سرور'}${unreachable ? '\nپردازش به‌صورت محلی در مرورگر انجام می‌شود.' : ''}`);
+          if (unreachable) await runLocal();
+        }
+      } else {
+        await runLocal();
       }
-      setTimeout(() => {
-        const reconciliationResults = reconcileTransactions(fileA.data, fileB.data, reconOptions, balances);
-        setResults(reconciliationResults);
-        setIsReconciling(false);
-      }, 600);
+    } finally {
+      setIsReconciling(false);
     }
-  }, [fileA, fileB, reconOptions, balances]);
+  }, [fileA, fileB, reconOptions, balances, getToken]);
 
   const handleAdvancedReconcile = useCallback(() => {
     if (!results) return;
