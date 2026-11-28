@@ -6,7 +6,7 @@ import { ResultsDisplay } from './components/ResultsDisplay';
 import { Instructions } from './components/Instructions';
 import { ReconciliationOptions } from './components/ReconciliationOptions';
 import { BalanceInput } from './components/BalanceInput';
-import { reconcileTransactions, performAdvancedSumMatching } from './services/reconciliationService';
+import { reconcileTransactions, performAdvancedSumMatching } from '@moghayerat/core';
 import type { Transaction, ReconciliationResult, ReconciliationOptions as ReconOptionsType, BalanceInfo } from './types';
 import { LogoIcon, SettingsIcon, ChevronRightIcon, ArrowLeftIcon } from './components/Icons';
 

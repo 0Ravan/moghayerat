@@ -1,12 +1,16 @@
+
 export interface Transaction {
   id: string;
   type?: string;
-  date: Date;
+  date: Date; // Normalized Gregorian date for sorting/calculations
+  originalDate: string; // Raw string from Excel for display
+  monthIndex?: number; // 1-12 for Persian months, 0 if unknown
   description: string;
   debit: number;
   credit: number;
   row: number; // Original row number from Excel
   tracking?: string; // New optional tracking field
+  isExcluded?: boolean; // New field for exclusion logic
 }
 
 // Represents a simple one-to-one match
@@ -53,4 +57,7 @@ export interface ReconciliationOptions {
   useDate: boolean;
   dateWindow: number; // in days
   useTracking: boolean; // New option for matching by tracking code
+  groupingMode: 'monthly' | 'daily'; // New option for view/export mode
+  amountTolerance?: number; // allowed amount difference in whole rials (default 0)
+  trackingAmountTolerance?: number; // amount tolerance for tracking-code matches (default 1000)
 }

@@ -16,6 +16,6 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "netlify/functions"],
+  "include": ["src", "netlify/functions", "packages/core/src"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
