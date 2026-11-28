@@ -1,0 +1,28 @@
+# Self-host: `cp .env.example .env && docker compose up --build`
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: moghayerat_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:-change-me-owner}
+      POSTGRES_DB: moghayerat
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moghayerat_owner -d moghayerat"]
+      interval: 5s
+      retries: 10
+  api:
+    build: { context: ., dockerfile: docker/Dockerfile.api }
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      MIGRATION_DATABASE_URL: postgres://moghayerat_owner:${DB_OWNER_PASSWORD:-change-me-owner}@db:5432/moghayerat
+      DATABASE_URL: postgres://moghayerat_app:change-me-app@db:5432/moghayerat
+      APP_DB_ROLE: moghayerat_app
+      JWKS_URL: ${JWKS_URL:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-}
+    ports: ["8080:8080"]
+volumes:
+  pgdata:

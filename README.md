@@ -1,20 +1,66 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# سیستم مغایرت‌گیری (Moghayerat)
 
-# Run and deploy your AI Studio app
+ابزار مغایرت‌گیری حسابداری و بانکی: دو لیست تراکنش (دفتر و بانک) را تطبیق می‌دهد و مغایرت‌ها را نشان می‌دهد.
 
-This contains everything you need to run your app locally.
+## ساختار پروژه
 
-View your app in AI Studio: https://ai.studio/apps/drive/1AL5ct9v0ZLPeZNnR1ZqYhkojV0RYRuAF
+| مسیر | توضیح |
+|---|---|
+| `packages/core` | موتور تطبیق (TypeScript خالص، بدون وابستگی به UI) + تست و بنچمارک |
+| `src/` + `index.html` | فرانت‌اند React/Vite (حالت مرورگر، بدون سرور) |
+| `apps/api` | بک‌اند چندشرکتی: Fastify + PostgreSQL (Row Level Security) + Worker |
+| `netlify/functions` | پراکسی Gemini (اختیاری) |
+| `docker-compose.yml` | اجرای کامل بک‌اند با یک دستور |
 
-## Run Locally
+## راه‌اندازی سریع
 
-**Prerequisites:**  Node.js
+### حالت ۱: فقط فرانت‌اند (بدون سرور)
+```bash
+cp .env.example .env     # VITE_CLERK_PUBLISHABLE_KEY را تنظیم کنید
+npm install
+npm run dev
+```
 
+### حالت ۲: بک‌اند کامل (چندشرکتی)
+```bash
+cp .env.example .env     # JWT_SECRET یا JWKS_URL را تنظیم کنید
+docker compose up --build
+curl localhost:8080/healthz
+```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### تست
+```bash
+npm test      # موتور (بدون نیاز به دیتابیس) + API (نیاز به PostgreSQL)
+```
+تست‌های API به یک PostgreSQL نیاز دارند. به‌صورت پیش‌فرض آدرس `postgres://postgres:pg@localhost:5433/postgres` است
+(`TEST_PG_SUPERUSER_URL` برای تغییر). برای اجرای سریع:
+`docker run -d -e POSTGRES_PASSWORD=pg -p 5433:5432 postgres:16`
+
+## معماری بک‌اند
+
+- **چندشرکتی:** همه جدول‌ها `org_id` دارند و با Row Level Security در PostgreSQL محافظت می‌شوند. هر درخواست در یک تراکنش با `app.org_id` همان شرکت اجرا می‌شود؛ حتی با باگ در کد، داده شرکت‌ها قاطی نمی‌شود.
+  > کاربر دیتابیس runtime **نباید** superuser باشد، وگرنه RLS دور زده می‌شود (docker-compose این را رعایت می‌کند).
+- **احراز هویت:** JWT. با `JWKS_URL` (مثلاً Clerk) یا `JWT_SECRET` (self-host/توسعه). claimهای `org_id` و `org_role` لازم‌اند. نقش‌ها: `admin`، `accountant` (نوشتن)، `viewer` (فقط خواندن).
+- **پردازش:** درخواست `run` کار را در صف (جدول `sessions`، با `FOR UPDATE SKIP LOCKED`) قرار می‌دهد و Worker آن را اجرا می‌کند. می‌توان چند نمونه API/Worker اجرا کرد. هر شرکت سقف کار همزمان (`max_concurrent_jobs`) و سقف ردیف (`max_rows_per_session`) دارد.
+- **همکاری همزمان:** هر تغییر دستی با `version` جلسه کنترل می‌شود (optimistic locking)؛ تغییر هم‌زمان خطای 409 می‌دهد. هر تراکنش حداکثر در یک تطبیق است (UNIQUE در دیتابیس).
+- **ممیزی:** همه تغییرات در `audit_log` ثبت می‌شوند (`GET /audit`).
+- مبالغ به‌صورت **ریال صحیح** (`bigint`) ذخیره می‌شوند.
+
+### API
+
+| متد | مسیر | توضیح |
+|---|---|---|
+| POST | `/sessions` | ایجاد جلسه `{name, options}` |
+| GET | `/sessions`, `/sessions/:id` | لیست / وضعیت و شمارنده‌ها |
+| POST | `/sessions/:id/transactions` | افزودن ردیف‌ها `{side:'A'|'B', rows:[…]}` (حداکثر ۲۰هزار در هر درخواست) |
+| POST | `/sessions/:id/run` | قرار دادن در صف پردازش |
+| GET | `/sessions/:id/result?section=matches|unmatchedA|unmatchedB&limit&offset` | نتیجه با صفحه‌بندی |
+| POST | `/sessions/:id/matches` | تطبیق دستی `{version, a:[ids], b:[ids]}` |
+| DELETE | `/sessions/:id/matches/:matchId?version=` | لغو تطبیق |
+| GET | `/audit?sessionId=` | گزارش ممیزی |
+
+## وضعیت و محدودیت‌های فعلی
+- فرانت‌اند هنوز به API متصل نشده (همچنان در مرورگر پردازش می‌کند)؛ API آماده اتصال است.
+- فایل اکسل سمت کلاینت خوانده و به‌صورت JSON ارسال می‌شود (آپلود مستقیم به S3 و پارس سمت سرور در مراحل بعد).
+- تطبیق چند‌به‌چند (many-to-many) پیاده‌سازی نشده؛ یک‌به‌چند و چند‌به‌یک موجودند.
+- صورتحساب/پلن‌ها و SSE پیشرفت هنوز اضافه نشده‌اند.
