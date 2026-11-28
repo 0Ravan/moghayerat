@@ -24,7 +24,7 @@ export const handler = async (event: any) => {
             };
         }
         
-        if (!process.env.API_KEY) {
+        if (!(process.env.GEMINI_API_KEY || process.env.API_KEY)) {
             console.error("API_KEY environment variable not set.");
             return {
                 statusCode: 500,
@@ -32,7 +32,7 @@ export const handler = async (event: any) => {
             };
         }
     
-        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+        const ai = new GoogleGenAI({ apiKey: (process.env.GEMINI_API_KEY || process.env.API_KEY) });
 
         const targetAmount = target.debit > 0 ? target.debit : target.credit;
         

@@ -1,0 +1,12 @@
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json* ./
+COPY packages/core/package.json packages/core/
+COPY apps/api/package.json apps/api/
+RUN npm install --workspace @moghayerat/api --workspace @moghayerat/core --include-workspace-root=false
+COPY packages/core packages/core
+COPY apps/api apps/api
+WORKDIR /app/apps/api
+ENV NODE_ENV=production
+EXPOSE 8080
+CMD ["sh", "-c", "npx tsx src/migrate.ts && npx tsx src/server.ts"]
